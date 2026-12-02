@@ -10,6 +10,7 @@ import DisponibilidadeView from './views/DisponibilidadeView.vue'
 import HistoricoView from './views/HistoricoView.vue'
 import PlanejamentoView from './views/PlanejamentoView.vue'
 import RelatorioView from './views/RelatorioView.vue'
+import MaisView from './views/MaisView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -26,6 +27,8 @@ export const router = createRouter({
     { path: '/historico', name: 'historico', component: HistoricoView },
     { path: '/planejamento', name: 'planejamento', component: PlanejamentoView },
     { path: '/relatorio', name: 'relatorio', component: RelatorioView },
+    // Menu "Mais" do celular (no computador essas telas ficam no menu lateral).
+    { path: '/mais', name: 'mais', component: MaisView },
     { path: '/:pathMatch(.*)*', redirect: '/tarefas' },
   ],
 })
