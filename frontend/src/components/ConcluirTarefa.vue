@@ -13,9 +13,9 @@
 
     <span id="rotulo-tempo-real" class="rotulo">Quanto tempo levou de verdade?</span>
     <div class="contador" role="group" aria-labelledby="rotulo-tempo-real">
-      <button type="button" class="passo" aria-label="Menos 15 minutos" :disabled="minutos <= 15" @click="ajustar(-15)">−</button>
+      <button type="button" class="passo" aria-label="Diminuir o tempo" :disabled="minutos <= 1" @click="ajustar(-1)">−</button>
       <span class="valor" aria-live="polite">{{ formatarDuracao(minutos) }}</span>
-      <button type="button" class="passo" aria-label="Mais 15 minutos" @click="ajustar(15)">+</button>
+      <button type="button" class="passo" aria-label="Aumentar o tempo" @click="ajustar(1)">+</button>
     </div>
     <div class="atalhos">
       <button
@@ -73,7 +73,7 @@ watch(
   () => props.visivel,
   (aberta) => {
     if (!aberta || !props.tarefa) return
-    minutos.value = Math.max(15, props.tarefa.estimativaMin)
+    minutos.value = props.tarefa.estimativaMin
     erro.value = ''
   },
 )
@@ -85,8 +85,12 @@ const atalhos = computed(() => {
 
 const diferenca = computed(() => minutos.value - (props.tarefa?.estimativaMin ?? minutos.value))
 
-function ajustar(delta) {
-  minutos.value = Math.max(15, minutos.value + delta)
+// Até 1 hora o tempo anda de 5 em 5 minutos; depois, de 15 em 15.
+// Tarefas curtas (ex.: 10 min) também conseguem registrar o tempo certo.
+function ajustar(sentido) {
+  const atual = minutos.value
+  const passo = (sentido < 0 ? atual <= 60 : atual < 60) ? 5 : 15
+  minutos.value = Math.max(1, atual + sentido * passo)
 }
 
 async function concluir() {

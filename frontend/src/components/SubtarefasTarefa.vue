@@ -60,7 +60,8 @@ const erro = ref('')
 
 const subtarefasConcluidas = computed(() => subtarefas.value.filter((s) => s.status === 'Concluida').length)
 const restante = computed(() => props.tarefa.estimativaMin - props.tarefa.subtarefasMin)
-const podeAdicionar = computed(() => props.tarefa.status !== 'Concluida' && restante.value > 0)
+// Tarefa concluída ou cancelada não recebe subtarefas novas (a API também recusa).
+const podeAdicionar = computed(() => !['Concluida', 'Cancelada'].includes(props.tarefa.status) && restante.value > 0)
 
 // A lista geral já traz o id da tarefa-pai de cada tarefa; aqui ficam só as filhas desta.
 async function carregar() {

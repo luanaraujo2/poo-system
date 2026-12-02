@@ -24,12 +24,13 @@ public class DisponibilidadesController : ControllerAutenticado
         if (UsuarioAtual.Id is not int usuarioId)
             return NaoIdentificado();
 
-        return await _db.Disponibilidades
+        // O dia é gravado como texto; ordenado no banco ficaria em ordem alfabética (Domingo, Quarta...).
+        // Por isso a ordem de segunda a domingo é feita depois de ler.
+        var blocos = await _db.Disponibilidades
             .Where(d => d.UsuarioId == usuarioId)
-            .OrderBy(d => d.DiaSemana)
-            .ThenBy(d => d.HoraInicio)
             .Select(d => new DisponibilidadeResponse(d.Id, d.DiaSemana, d.HoraInicio, d.HoraFim))
             .ToListAsync();
+        return blocos.OrderBy(d => d.DiaSemana).ThenBy(d => d.HoraInicio).ToList();
     }
 
     [HttpPost]

@@ -380,8 +380,8 @@ const tarefaConcluindo = ref(null)
 
 function acaoDoCartao(tarefa) {
   if (tarefa.status === 'Pendente') return 'comecar'
-  const subtarefasAbertas = tarefa.subtarefasIds.length - tarefa.subtarefasConcluidas
-  if (tarefa.status === 'EmAndamento' && subtarefasAbertas === 0) return 'concluir'
+  // Subtarefa cancelada não segura a conclusão (só as pendentes e em andamento).
+  if (tarefa.status === 'EmAndamento' && tarefa.subtarefasAbertas === 0) return 'concluir'
   return null
 }
 

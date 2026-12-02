@@ -73,6 +73,18 @@ public class Tarefa
             throw new ArgumentException("O prazo da tarefa deve ser uma data futura.");
         if (estimativaMin < SomarEstimativasSubtarefas())
             throw new InvalidOperationException("A estimativa não pode ficar menor que a soma das subtarefas.");
+        // Subtarefa: precisa caber na tarefa principal, no tempo e no prazo.
+        // (Quem chama carrega a tarefa-pai com as subtarefas dela.) Só confere o que mudou.
+        if (TarefaPai is not null)
+        {
+            int somaComAlteracao = TarefaPai.SomarEstimativasSubtarefas() - EstimativaMin + estimativaMin;
+            if (estimativaMin > EstimativaMin && somaComAlteracao > TarefaPai.EstimativaMin)
+                throw new InvalidOperationException("As subtarefas ultrapassam a estimativa da tarefa.");
+            if (prazoMudou && PrazoDepois(prazo, TarefaPai.Prazo))
+                throw new InvalidOperationException("O prazo da subtarefa não pode passar do prazo da tarefa principal.");
+        }
+        if (prazoMudou && _subtarefas.Any(sub => PrazoDepois(sub.Prazo, prazo)))
+            throw new InvalidOperationException("O prazo da tarefa não pode ficar antes do prazo das subtarefas.");
 
         Titulo = titulo;
         Descricao = descricao;
@@ -151,6 +163,9 @@ public class Tarefa
         if (_subtarefas.Contains(subtarefa))
             throw new InvalidOperationException("Esta tarefa já foi adicionada como subtarefa.");
 
+        if (PrazoDepois(subtarefa.Prazo, Prazo))
+            throw new InvalidOperationException("O prazo da subtarefa não pode passar do prazo da tarefa principal.");
+
         int novaSoma = SomarEstimativasSubtarefas() + subtarefa.EstimativaMin;
         if (novaSoma > EstimativaMin)
             throw new InvalidOperationException("As subtarefas ultrapassam a estimativa da tarefa.");
@@ -179,10 +194,15 @@ public class Tarefa
     {
         return DateTime.Now > Prazo && Status != StatusTarefa.Concluida;
     }
+    // Subtarefa cancelada não precisa ser feita, então não impede concluir a tarefa principal.
     public bool PodeConcluir()
     {
-        return _subtarefas.All(sub => sub.Status == StatusTarefa.Concluida);
+        return _subtarefas.All(sub => sub.Status is StatusTarefa.Concluida or StatusTarefa.Cancelada);
     }
+
+    // As datas lidas do banco voltam em UTC e as novas chegam no horário local: compara em UTC.
+    private static bool PrazoDepois(DateTime prazo, DateTime limite) =>
+        prazo.ToUniversalTime() > limite.ToUniversalTime();
 
     public bool EstaAberta()
     {

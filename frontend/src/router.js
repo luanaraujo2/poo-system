@@ -1,16 +1,17 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { sessao } from './servicos/sessao'
 
-import EntrarView from './views/EntrarView.vue'
-import CriarContaView from './views/CriarContaView.vue'
-import TarefasView from './views/TarefasView.vue'
-import NovaTarefaView from './views/NovaTarefaView.vue'
-import CategoriasView from './views/CategoriasView.vue'
-import DisponibilidadeView from './views/DisponibilidadeView.vue'
-import HistoricoView from './views/HistoricoView.vue'
-import PlanejamentoView from './views/PlanejamentoView.vue'
-import RelatorioView from './views/RelatorioView.vue'
-import MaisView from './views/MaisView.vue'
+// Cada tela é baixada só quando é aberta pela primeira vez: o app abre mais rápido.
+const EntrarView = () => import('./views/EntrarView.vue')
+const CriarContaView = () => import('./views/CriarContaView.vue')
+const TarefasView = () => import('./views/TarefasView.vue')
+const NovaTarefaView = () => import('./views/NovaTarefaView.vue')
+const CategoriasView = () => import('./views/CategoriasView.vue')
+const DisponibilidadeView = () => import('./views/DisponibilidadeView.vue')
+const HistoricoView = () => import('./views/HistoricoView.vue')
+const PlanejamentoView = () => import('./views/PlanejamentoView.vue')
+const RelatorioView = () => import('./views/RelatorioView.vue')
+const MaisView = () => import('./views/MaisView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),

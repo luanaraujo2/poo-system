@@ -106,6 +106,14 @@ public class TarefasController : ControllerAutenticado
         if (tarefa is null)
             return NotFound(new ErroResponse("Tarefa não encontrada."));
 
+        // Subtarefa: a tarefa-pai vem com as outras subtarefas dela, para conferir a soma e o prazo.
+        if (tarefa.TarefaPaiId is int idPai)
+        {
+            await _db.Tarefas
+                .Include(t => t.Subtarefas)
+                .FirstAsync(t => t.Id == idPai && t.UsuarioId == usuarioId);
+        }
+
         if (ConferirCampos(req) is { } erro)
             return BadRequest(erro);
 
@@ -468,5 +476,6 @@ public class TarefasController : ControllerAutenticado
             t.TarefaPaiId, t.ConcluidoEm, t.TempoRealMin,
             t.Subtarefas.Sum(sub => sub.EstimativaMin),
             t.Subtarefas.Count(sub => sub.Status == StatusTarefa.Concluida),
+            t.Subtarefas.Count(sub => sub.Status == StatusTarefa.Pendente || sub.Status == StatusTarefa.EmAndamento),
             t.LembreteMin);
 }

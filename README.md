@@ -119,7 +119,7 @@ O `npm install` só é preciso na primeira vez. Abra `http://localhost:5173` e e
 
 ### Testar a API
 
-Abra `GestaoTempo.Api/GestaoTempo.Api.http` no VS Code (extensão REST Client) e clique em **Send Request** acima de cada teste. O resultado esperado está no título de cada um: A a G cobrem cadastro, login e token (US01 e US02), 1 a 12 cobrem as tarefas (US03), 13 a 16 cobrem as subtarefas, 17 a 26 cobrem as categorias (US04), 27 a 34 cobrem editar e excluir tarefa (US05), 35 a 53 cobrem subtarefas e status (US06 e US07), 54 a 60 cobrem disponibilidade (US08), 61 cobre o alerta semanal (US09) 62 a 76 cobrem planejamento, histórico, lembretes e relatório (US11 a US14), incluindo o filtro do relatório por período, e 77 a 91 cobrem subtarefas em vários níveis, bloqueio de ciclo, exclusão em cadeia e tarefa-pai cancelada.
+Abra `GestaoTempo.Api/GestaoTempo.Api.http` no VS Code (extensão REST Client) e clique em **Send Request** acima de cada teste. O resultado esperado está no título de cada um: A a G cobrem cadastro, login e token (US01 e US02), 1 a 12 cobrem as tarefas (US03), 13 a 16 cobrem as subtarefas, 17 a 26 cobrem as categorias (US04), 27 a 34 cobrem editar e excluir tarefa (US05), 35 a 53 cobrem subtarefas e status (US06 e US07), 54 a 60 cobrem disponibilidade (US08), 61 cobre o alerta semanal (US09) 62 a 76 cobrem planejamento, histórico, lembretes e relatório (US11 a US14), incluindo o filtro do relatório por período, 77 a 91 cobrem subtarefas em vários níveis, bloqueio de ciclo, exclusão em cadeia e tarefa-pai cancelada, e 92 a 103 cobrem prazo e estimativa da subtarefa dentro da tarefa principal, subtarefa cancelada e a ordem dos dias da disponibilidade.
 
 Algo não funcionou? Veja [docs/problemas.md](docs/problemas.md).
 
@@ -141,7 +141,8 @@ npm run build
 ### Testes da pontuação e da ordem das tarefas
 
 ```bash
-node frontend/test/ordemTarefas.test.js
+cd frontend
+npm test
 ```
 
 ## Configuração

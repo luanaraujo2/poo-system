@@ -40,6 +40,7 @@ public record TarefaResponse(
     int TempoRealMin,
     int SubtarefasMin,
     int SubtarefasConcluidas,
+    int SubtarefasAbertas,
     int? LembreteMin);
 
 // US12 - Uma mudança de status. StatusAnterior vem nulo no registro do cadastro.

@@ -45,7 +45,7 @@
               <span class="dica">{{ hora(bloco.horaInicio) }} – {{ hora(bloco.horaFim) }}</span>
             </div>
             <Button icon="pi pi-pencil" severity="secondary" text rounded :aria-label="`Editar bloco de ${nomeDia(bloco.diaSemana)}`" @click="iniciarEdicao(bloco)" />
-            <Button icon="pi pi-trash" severity="danger" text rounded :aria-label="`Excluir bloco de ${nomeDia(bloco.diaSemana)}`" :loading="excluindo === bloco.id" @click="excluir(bloco)" />
+            <Button icon="pi pi-trash" severity="danger" text rounded :aria-label="`Excluir bloco de ${nomeDia(bloco.diaSemana)}`" :loading="excluindo === bloco.id" @click="pedirExclusao(bloco)" />
           </template>
         </li>
       </ul>
@@ -92,17 +92,38 @@
         </form>
       </section>
     </template>
+
+    <!-- Excluir um bloco pede confirmação, como excluir uma tarefa. -->
+    <Dialog
+      :visible="paraExcluir !== null"
+      modal
+      header="Excluir bloco?"
+      :style="{ width: 'min(92vw, 400px)' }"
+      :draggable="false"
+      @update:visible="(aberto) => { if (!aberto) paraExcluir = null }"
+    >
+      <p class="texto-dialogo">
+        O bloco de <strong>{{ nomeDia(paraExcluir?.diaSemana) }}, {{ hora(paraExcluir?.horaInicio) }} – {{ hora(paraExcluir?.horaFim) }}</strong>
+        será excluído. As tarefas planejadas nele voltam para "Sem espaço" no planejamento da semana.
+      </p>
+      <template #footer>
+        <Button label="Cancelar" severity="secondary" outlined @click="paraExcluir = null" />
+        <Button label="Excluir" severity="danger" :loading="excluindo !== null" @click="excluir(paraExcluir)" />
+      </template>
+    </Dialog>
   </main>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import Select from 'primevue/select'
 import { api } from '../servicos/api'
+import { digitosParaHora, horaValida } from '../servicos/datas'
 
 const DIAS = [
   { value: 'Segunda', label: 'Segunda-feira' }, { value: 'Terca', label: 'Terça-feira' },
@@ -114,6 +135,7 @@ const blocos = ref([])
 const carregando = ref(true)
 const salvando = ref(false)
 const excluindo = ref(null)
+const paraExcluir = ref(null)
 const erro = ref('')
 const erroEdicao = ref('')
 const erroFormulario = ref('')
@@ -124,21 +146,21 @@ const nomeDia = (valor) => DIAS.find((dia) => dia.value === valor)?.label ?? val
 const hora = (valor) => valor?.slice(0, 5) ?? ''
 const horarioJson = (valor) => `${valor}:00`
 
+// Campo de hora: aceita só números e coloca os dois-pontos sozinho (0900 vira 09:00).
 function formatarHoraCampo(evento, alvo, campo) {
-  const digitos = evento.target.value.replace(/\D/g, '').slice(0, 4)
-  const formatado = digitos.length > 2 ? `${digitos.slice(0, 2)}:${digitos.slice(2)}` : digitos
+  const formatado = digitosParaHora(evento.target.value)
   alvo[campo] = formatado
   evento.target.value = formatado
 }
 
-function horaValida(texto) {
-  if (!/^\d{2}:\d{2}$/.test(texto)) return false
-  const [h, m] = texto.split(':').map(Number)
-  return h <= 23 && m <= 59
+// De segunda a domingo e, no mesmo dia, pela hora de início.
+const ordemDia = (valor) => DIAS.findIndex((dia) => dia.value === valor)
+function ordenar(lista) {
+  return [...lista].sort((a, b) => ordemDia(a.diaSemana) - ordemDia(b.diaSemana) || a.horaInicio.localeCompare(b.horaInicio))
 }
 
 async function carregar() {
-  try { blocos.value = await api('/disponibilidades') } catch (e) { erro.value = e.message } finally { carregando.value = false }
+  try { blocos.value = ordenar(await api('/disponibilidades')) } catch (e) { erro.value = e.message } finally { carregando.value = false }
 }
 
 function validarHorario(inicio, fim) {
@@ -158,8 +180,8 @@ async function criar() {
   if (erroFormulario.value) return
   salvando.value = true
   try {
-    blocos.value = [...blocos.value, await api('/disponibilidades', { metodo: 'POST', corpo: corpo(novo.value.diaSemana, novo.value.horaInicio, novo.value.horaFim) })]
-      .sort((a, b) => DIAS.findIndex((d) => d.value === a.diaSemana) - DIAS.findIndex((d) => d.value === b.diaSemana) || a.horaInicio.localeCompare(b.horaInicio))
+    const criado = await api('/disponibilidades', { metodo: 'POST', corpo: corpo(novo.value.diaSemana, novo.value.horaInicio, novo.value.horaFim) })
+    blocos.value = ordenar([...blocos.value, criado])
     novo.value = { diaSemana: null, horaInicio: '', horaFim: '' }
     erroFormulario.value = ''
   } catch (e) { erroFormulario.value = e.message } finally { salvando.value = false }
@@ -182,11 +204,14 @@ async function salvarEdicao() {
   salvando.value = true
   try {
     const salvo = await api(`/disponibilidades/${atual.id}`, { metodo: 'PUT', corpo: corpo(atual.diaSemana, atual.horaInicio, atual.horaFim) })
-    blocos.value = blocos.value.map((bloco) => bloco.id === salvo.id ? salvo : bloco)
-      .sort((a, b) => DIAS.findIndex((d) => d.value === a.diaSemana) - DIAS.findIndex((d) => d.value === b.diaSemana) || a.horaInicio.localeCompare(b.horaInicio))
+    blocos.value = ordenar(blocos.value.map((bloco) => bloco.id === salvo.id ? salvo : bloco))
     editando.value = null
     erroEdicao.value = ''
   } catch (e) { erroEdicao.value = e.message } finally { salvando.value = false }
+}
+
+function pedirExclusao(bloco) {
+  paraExcluir.value = bloco
 }
 
 async function excluir(bloco) {
@@ -194,7 +219,10 @@ async function excluir(bloco) {
   try {
     await api(`/disponibilidades/${bloco.id}`, { metodo: 'DELETE' })
     blocos.value = blocos.value.filter((item) => item.id !== bloco.id)
-  } catch (e) { erro.value = e.message } finally { excluindo.value = null }
+  } catch (e) { erro.value = e.message } finally {
+    excluindo.value = null
+    paraExcluir.value = null
+  }
 }
 
 onMounted(carregar)
@@ -219,4 +247,9 @@ h1 { margin: 0; font-size: 18px; }
 .horarios { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .vazio { margin-top: 24px; padding: 28px 18px; border: 1px dashed #c9d1da; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .vazio .pi { font-size: 28px; color: #9aa6b2; }
+
+.texto-dialogo {
+  margin: 0;
+  line-height: 1.45;
+}
 </style>
