@@ -4,9 +4,6 @@
 <template>
   <main class="tela">
     <header class="topo">
-      <RouterLink :to="{ name: 'tarefas' }" class="voltar" aria-label="Voltar">
-        <i class="pi pi-arrow-left" />
-      </RouterLink>
       <h1>Planejamento semanal</h1>
       <RouterLink :to="{ name: 'disponibilidade' }" class="atalho-topo" aria-label="Disponibilidade" title="Disponibilidade">
         <i class="pi pi-clock" />
@@ -384,7 +381,6 @@ onMounted(carregar)
   margin-bottom: 12px;
 }
 
-.voltar,
 .atalho-topo {
   width: 44px;
   height: 44px;
@@ -395,15 +391,10 @@ onMounted(carregar)
   text-decoration: none;
 }
 
-.voltar {
-  margin-left: -10px;
-}
-
 .atalho-topo {
   margin-right: -10px;
 }
 
-.voltar .pi,
 .atalho-topo .pi {
   font-size: 18px;
 }

@@ -1,106 +1,85 @@
-<!-- Minhas tarefas: cada usuário vê só as próprias (US02). Daqui sai para "Nova tarefa" (US03),
-     para editar uma tarefa tocando no cartão (US05), para "Categorias" (US04) e para "Sair".
+<!-- Minhas tarefas: cada usuário vê só as próprias (US02). Daqui sai para "Nova tarefa" (US03)
+     e para editar uma tarefa tocando no cartão (US05). O menu (LayoutApp) leva às outras telas.
+     Na ordem sugerida (US10) as abertas aparecem em grupos pelo prazo: Atrasadas, Hoje, Amanhã, Esta semana e Depois.
      A lista mostra só as tarefas principais; as subtarefas aparecem dentro delas (US06).
      O filtro separa as abertas das concluídas e canceladas (US07). -->
 <template>
-  <main class="tela">
-    <header class="topo">
-      <span class="ola">Olá, {{ primeiroNome }}</span>
-      <div class="botoes-topo">
-        <Button
-          label="Categorias"
-          icon="pi pi-tags"
-          severity="secondary"
-          text
-          @click="router.push({ name: 'categorias' })"
-        />
-        <Button label="Sair" icon="pi pi-sign-out" severity="secondary" text @click="sairDaConta" />
+  <main class="tela tela-tarefas">
+    <header class="cabecalho">
+      <div class="titulos">
+        <h1>Minhas tarefas</h1>
+        <span class="hoje">{{ hojePorExtenso }}</span>
       </div>
+      <Button label="Nova tarefa" icon="pi pi-plus" class="nova-topo" @click="router.push({ name: 'nova-tarefa' })" />
     </header>
-    <h1>Minhas tarefas</h1>
 
-    <nav class="atalhos-nav" aria-label="Atalhos">
-      <Button
-        label="Planejamento"
-        icon="pi pi-calendar"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="router.push({ name: 'planejamento' })"
-      />
-      <Button
-        label="Histórico"
-        icon="pi pi-history"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="router.push({ name: 'historico' })"
-      />
-      <Button
-        label="Relatório"
-        icon="pi pi-chart-bar"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="router.push({ name: 'relatorio' })"
-      />
-      <Button
-        label="Disponibilidade"
-        icon="pi pi-clock"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="router.push({ name: 'disponibilidade' })"
-      />
-    </nav>
-
-    <Message v-if="sobrecarga && sobrecarga.sobrecargaMin > 0" severity="warn" :closable="false" class="alerta-sobrecarga">
-      Nesta semana, as tarefas abertas passam o tempo livre em
-      <strong>{{ formatarDuracao(sobrecarga.sobrecargaMin) }}</strong>.
-      Estimativa: {{ formatarDuracao(sobrecarga.tempoEstimadoMin) }}; tempo livre: {{ formatarDuracao(sobrecarga.tempoLivreMin) }}.
-    </Message>
+    <!-- US09: alerta quando as tarefas abertas da semana passam do tempo livre. -->
+    <section v-if="sobrecarga" class="resumo" aria-label="Resumo">
+      <div class="cartao-sgt bloco-resumo">
+        <span class="rotulo-resumo">Abertas</span>
+        <span class="numero-resumo">{{ quantidadeAbertas }}</span>
+      </div>
+      <div class="cartao-sgt bloco-resumo">
+        <span class="rotulo-resumo">Atrasadas</span>
+        <span :class="['numero-resumo', { vermelho: quantidadeAtrasadas > 0 }]">{{ quantidadeAtrasadas }}</span>
+      </div>
+      <div class="cartao-sgt bloco-resumo carga">
+        <span class="rotulo-resumo">Carga da semana</span>
+        <span :class="['numero-resumo', { laranja: sobrecarga.sobrecargaMin > 0 }]">
+          {{ formatarDuracao(sobrecarga.tempoEstimadoMin) }}
+          <small>de {{ formatarDuracao(sobrecarga.tempoLivreMin) }} livres</small>
+        </span>
+        <div class="barra" aria-hidden="true">
+          <div
+            :class="['barra-cheia', { laranja: sobrecarga.sobrecargaMin > 0 }]"
+            :style="{ width: porcentagemCarga + '%' }"
+          />
+        </div>
+        <span v-if="sobrecarga.sobrecargaMin > 0" class="aviso-carga">
+          {{ formatarDuracao(sobrecarga.sobrecargaMin) }} a mais que o tempo livre
+        </span>
+      </div>
+    </section>
     <Message v-if="erroSobrecarga" severity="error" :closable="false">{{ erroSobrecarga }}</Message>
 
     <!-- US13: lembretes das tarefas com prazo chegando. -->
     <section v-if="lembretes.length" class="lembretes" aria-label="Lembretes">
-      <Message v-for="lembrete in lembretes" :key="lembrete.tarefaId" severity="info" :closable="false" class="lembrete">
-        <div class="conteudo-lembrete">
-          <span>
-            <i class="pi pi-bell" aria-hidden="true" />
-            <RouterLink :to="{ name: 'editar-tarefa', params: { id: lembrete.tarefaId } }">{{ lembrete.titulo }}</RouterLink>
-            vence {{ quandoVence(lembrete.prazo) }}.
-          </span>
-          <Button
-            label="Dispensar"
-            severity="secondary"
-            text
-            size="small"
-            :loading="dispensando === lembrete.tarefaId"
-            @click="dispensar(lembrete)"
-          />
-        </div>
-      </Message>
+      <div v-for="lembrete in lembretes" :key="lembrete.tarefaId" class="lembrete">
+        <i class="pi pi-bell" aria-hidden="true" />
+        <span class="texto-lembrete">
+          <RouterLink :to="{ name: 'editar-tarefa', params: { id: lembrete.tarefaId } }">{{ lembrete.titulo }}</RouterLink>
+          vence {{ quandoVence(lembrete.prazo) }}
+        </span>
+        <Button
+          label="Dispensar"
+          severity="secondary"
+          text
+          size="small"
+          :loading="dispensando === lembrete.tarefaId"
+          @click="dispensar(lembrete)"
+        />
+      </div>
     </section>
 
     <Message v-if="erro" severity="error" :closable="false">{{ erro }}</Message>
 
-    <div v-if="carregando" class="carregando">
-      <ProgressSpinner style="width: 40px; height: 40px" stroke-width="4" />
+    <div v-if="carregando" class="carregando" aria-live="polite">
+      <div v-for="n in 3" :key="n" class="cartao-sgt esqueleto">
+        <span class="barra-cinza larga" />
+        <span class="barra-cinza" />
+      </div>
     </div>
 
-    <SelectButton
-      v-if="!carregando && principais.length"
-      v-model="filtro"
-      :options="FILTROS"
-      option-label="texto"
-      option-value="valor"
-      :allow-empty="false"
-      aria-label="Filtrar tarefas por status"
-      class="filtro"
-    />
-
-    <div v-if="!carregando && principais.length" class="controles-ordem">
-      <span class="rotulo-ordem">Ordem</span>
+    <div v-if="!carregando && principais.length" class="controles">
+      <SelectButton
+        v-model="filtro"
+        :options="FILTROS"
+        option-label="texto"
+        option-value="valor"
+        :allow-empty="false"
+        aria-label="Filtrar tarefas por status"
+        class="filtro"
+      />
       <SelectButton
         v-model="modoOrdem"
         :options="MODOS_ORDEM"
@@ -111,80 +90,103 @@
         class="seletor-ordem"
       />
     </div>
+    <p v-if="!carregando && modoOrdem === 'manual' && visiveis.length" class="dica dica-manual">
+      Use as setas para mudar a ordem. As atrasadas ficam sempre no topo. A ordem fica salva neste navegador.
+    </p>
 
-    <section v-if="!carregando && principais.length === 0 && !erro" class="vazio">
-      <i class="pi pi-inbox" />
-      <span class="vazio-titulo">Nenhuma tarefa ainda</span>
-      <span class="dica">Cadastre a primeira para começar a organizar o seu tempo.</span>
+    <section v-if="!carregando && principais.length === 0 && !erro" class="vazio cartao-sgt">
+      <span class="icone-vazio"><i class="pi pi-list" /></span>
+      <span class="vazio-titulo">Nenhuma tarefa por aqui</span>
+      <span class="dica">Cadastre o que você precisa fazer. O SGT sugere a ordem e monta sua semana.</span>
+      <Button label="Criar primeira tarefa" icon="pi pi-plus" @click="router.push({ name: 'nova-tarefa' })" />
     </section>
 
-    <section v-else-if="!carregando && visiveis.length === 0 && !erro" class="vazio">
-      <i class="pi pi-check-square" />
+    <section v-else-if="!carregando && visiveis.length === 0 && !erro" class="vazio cartao-sgt">
+      <span class="icone-vazio"><i class="pi pi-check-square" /></span>
       <span class="vazio-titulo">{{ FILTROS.find((f) => f.valor === filtro).vazio }}</span>
     </section>
 
-    <ul v-else-if="!carregando" class="lista">
-      <li v-for="tarefa in visiveis" :key="tarefa.id" class="item-tarefa">
-        <RouterLink
-          :to="{ name: 'editar-tarefa', params: { id: tarefa.id } }"
-          :class="['cartao', { atrasada: estaAtrasada(tarefa) }]"
-        >
-          <div class="linha-titulo">
-            <span class="titulo">{{ tarefa.titulo }}</span>
-            <Tag :value="STATUS[tarefa.status] ?? tarefa.status" :severity="corDoStatus(tarefa.status)" />
-          </div>
-          <Tag v-if="estaAtrasada(tarefa)" value="Atrasada" severity="danger" class="etiqueta-atrasada" />
-          <p v-if="tarefa.descricao" class="descricao">{{ tarefa.descricao }}</p>
-          <div class="detalhes">
-            <span class="detalhe">
-              <span class="ponto-cor" :style="{ background: corDaCategoria(tarefa.categoriaId) }" />
-              {{ tarefa.categoria }}
-            </span>
-            <span class="detalhe"><i class="pi pi-calendar" /> {{ formatarPrazo(tarefa.prazo) }}</span>
-            <span class="detalhe"><i class="pi pi-clock" /> {{ formatarDuracao(tarefa.estimativaMin) }}</span>
-            <span v-if="tarefa.subtarefasIds.length" class="detalhe">
-              <i class="pi pi-sitemap" />
-              {{ tarefa.subtarefasConcluidas }}/{{ tarefa.subtarefasIds.length }} subtarefas
-            </span>
-          </div>
-          <div class="etiquetas">
-            <Tag :value="textoDe(PRIORIDADES, tarefa.prioridade)" :severity="corDaPrioridade(tarefa.prioridade)" />
-            <Tag :value="`Criticidade ${textoDe(CRITICIDADES, tarefa.criticidade).toLowerCase()}`" severity="secondary" />
-            <Tag :value="`Pontuação ${pontuacao(tarefa)}`" severity="contrast" />
-          </div>
-        </RouterLink>
-        <div v-if="modoOrdem === 'manual'" class="controles-manual" :aria-label="`Reordenar ${tarefa.titulo}`">
-          <Button
-            icon="pi pi-arrow-up"
-            severity="secondary"
-            text
-            rounded
-            :disabled="!podeMover(tarefa, -1)"
-            :aria-label="`Mover ${tarefa.titulo} para cima`"
-            @click="mover(tarefa, -1)"
-          />
-          <Button
-            icon="pi pi-arrow-down"
-            severity="secondary"
-            text
-            rounded
-            :disabled="!podeMover(tarefa, 1)"
-            :aria-label="`Mover ${tarefa.titulo} para baixo`"
-            @click="mover(tarefa, 1)"
-          />
-        </div>
-      </li>
-    </ul>
+    <template v-else-if="!carregando">
+      <section v-for="grupo in grupos" :key="grupo.chave" class="grupo" :aria-label="grupo.titulo || 'Tarefas'">
+        <h2 v-if="grupo.titulo" :class="['titulo-grupo', grupo.chave]">
+          {{ grupo.titulo }} <span class="contagem">{{ grupo.itens.length }}</span>
+        </h2>
+        <ul class="lista">
+          <li v-for="tarefa in grupo.itens" :key="tarefa.id" :class="['cartao-sgt', 'cartao', { atrasada: estaAtrasada(tarefa) }]">
+            <RouterLink :to="{ name: 'editar-tarefa', params: { id: tarefa.id } }" class="link-cartao">
+              <span class="linha-titulo">
+                <span class="titulo">{{ tarefa.titulo }}</span>
+                <span class="pontos" :title="`Pontuação ${pontuacao(tarefa)} de 100`">{{ pontuacao(tarefa) }}</span>
+              </span>
+              <span class="detalhes">
+                <span class="detalhe">
+                  <span class="ponto-cor" :style="{ background: corDaCategoria(tarefa.categoriaId) }" />
+                  {{ tarefa.categoria }}
+                </span>
+                <span :class="['detalhe', { 'prazo-atrasado': estaAtrasada(tarefa) }]">
+                  {{ estaAtrasada(tarefa) ? 'Venceu ' : '' }}{{ formatarPrazoCurto(tarefa.prazo) }}
+                </span>
+                <span class="detalhe">{{ formatarDuracao(tarefa.estimativaMin) }}</span>
+                <Tag :value="STATUS[tarefa.status] ?? tarefa.status" :severity="corDoStatus(tarefa.status)" />
+              </span>
+            </RouterLink>
+            <div v-if="acaoDoCartao(tarefa) || tarefa.subtarefasIds.length || modoOrdem === 'manual'" class="rodape-cartao">
+              <span class="dica">
+                <template v-if="tarefa.subtarefasIds.length">
+                  {{ tarefa.subtarefasConcluidas }} de {{ tarefa.subtarefasIds.length }} subtarefas
+                </template>
+              </span>
+              <div class="acoes-cartao">
+                <template v-if="modoOrdem === 'manual'">
+                  <Button
+                    icon="pi pi-arrow-up"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    :disabled="!podeMover(tarefa, -1)"
+                    :aria-label="`Mover ${tarefa.titulo} para cima`"
+                    @click="mover(tarefa, -1)"
+                  />
+                  <Button
+                    icon="pi pi-arrow-down"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    :disabled="!podeMover(tarefa, 1)"
+                    :aria-label="`Mover ${tarefa.titulo} para baixo`"
+                    @click="mover(tarefa, 1)"
+                  />
+                </template>
+                <Button
+                  v-else-if="acaoDoCartao(tarefa) === 'comecar'"
+                  label="Começar"
+                  icon="pi pi-play"
+                  severity="secondary"
+                  outlined
+                  size="small"
+                  :loading="comecando === tarefa.id"
+                  @click="comecar(tarefa)"
+                />
+                <Button
+                  v-else-if="acaoDoCartao(tarefa) === 'concluir'"
+                  label="Concluir"
+                  icon="pi pi-check"
+                  size="small"
+                  outlined
+                  @click="abrirConcluir(tarefa)"
+                />
+              </div>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </template>
 
-    <div class="acoes">
-      <Button
-        label="Nova tarefa"
-        icon="pi pi-plus"
-        size="large"
-        class="largura-total"
-        @click="router.push({ name: 'nova-tarefa' })"
-      />
-    </div>
+    <ConcluirTarefa v-model:visivel="concluindo" :tarefa="tarefaConcluindo" @concluida="aoConcluir" />
+
+    <RouterLink :to="{ name: 'nova-tarefa' }" class="botao-flutuante" aria-label="Nova tarefa">
+      <i class="pi pi-plus" aria-hidden="true" />
+    </RouterLink>
   </main>
 </template>
 
@@ -193,14 +195,15 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import ProgressSpinner from 'primevue/progressspinner'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
 
 import { api } from '../servicos/api'
-import { sair, sessao } from '../servicos/sessao'
-import { CRITICIDADES, PRIORIDADES, STATUS, corDoStatus, formatarDuracao, formatarPrazo, textoDe } from '../constantes'
+import { sessao } from '../servicos/sessao'
+import { STATUS, corDoStatus, formatarDuracao, formatarPrazo } from '../constantes'
+import ConcluirTarefa from '../components/ConcluirTarefa.vue'
+import { estaAtrasada, moverNaOrdem, ordenarTarefas, pontuacao } from '../servicos/ordemTarefas'
 
 const router = useRouter()
 const toast = useToast()
@@ -217,7 +220,10 @@ const CHAVE_MODO_ORDEM = `sgt.modoOrdemTarefas.${idUsuario}`
 const modoOrdem = ref(lerModoOrdem())
 const ordemManual = ref(lerOrdemManual())
 
-const primeiroNome = computed(() => sessao.usuario?.nome?.split(' ')[0] ?? '')
+const hojePorExtenso = computed(() => {
+  const texto = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+})
 
 // US07: filtro por status. "Abertas" (pendentes e em andamento) é o padrão.
 const FILTROS = [
@@ -237,16 +243,7 @@ const principais = computed(() => tarefas.value.filter((t) => t.tarefaPaiId === 
 const visiveis = computed(() => {
   const status = FILTROS.find((f) => f.valor === filtro.value).status
   const filtradas = status ? principais.value.filter((t) => status.includes(t.status)) : principais.value
-  return [...filtradas].sort((a, b) => {
-    const atrasoA = estaAtrasada(a)
-    const atrasoB = estaAtrasada(b)
-    if (atrasoA !== atrasoB) return atrasoA ? -1 : 1
-
-    if (modoOrdem.value === 'manual') {
-      return indiceManual(a.id) - indiceManual(b.id) || a.id - b.id
-    }
-    return pontuacao(b) - pontuacao(a) || new Date(a.prazo) - new Date(b.prazo) || a.id - b.id
-  })
+  return ordenarTarefas(filtradas, { modo: modoOrdem.value, ordemManual: ordemManual.value })
 })
 
 function lerOrdemManual() {
@@ -282,45 +279,6 @@ function salvarOrdemManual() {
   }
 }
 
-function indiceManual(id) {
-  const indice = ordemManual.value.indexOf(id)
-  return indice < 0 ? Number.MAX_SAFE_INTEGER : indice
-}
-
-function estaAtrasada(tarefa) {
-  return ['Pendente', 'EmAndamento'].includes(tarefa.status) && new Date(tarefa.prazo) < new Date()
-}
-
-function prazoPontos(tarefa) {
-  if (estaAtrasada(tarefa)) return 40
-
-  const hoje = new Date()
-  hoje.setHours(0, 0, 0, 0)
-  const prazo = new Date(tarefa.prazo)
-  prazo.setHours(0, 0, 0, 0)
-  const dias = Math.round((prazo - hoje) / 86400000)
-  if (dias <= 0) return 35
-  if (dias <= 1) return 30
-  if (dias <= 3) return 20
-  if (dias <= 7) return 10
-  return 0
-}
-
-function pontuacao(tarefa) {
-  const pontosCriticidade = { Baixa: 0, Media: 10, Alta: 20, Critica: 30 }
-  const pontosPrioridade = {
-    Urgente_Importante: 20,
-    Importante_NaoUrgente: 15,
-    Urgente_NaoImportante: 10,
-    NaoUrgente_NaoImportante: 0,
-  }
-  const pontosComplexidade = { Baixa: 0, Media: 5, Alta: 10 }
-  return prazoPontos(tarefa)
-    + pontosCriticidade[tarefa.criticidade]
-    + pontosPrioridade[tarefa.prioridade]
-    + pontosComplexidade[tarefa.complexidade]
-}
-
 function podeMover(tarefa, direcao) {
   const indice = visiveis.value.findIndex((item) => item.id === tarefa.id)
   const vizinha = visiveis.value[indice + direcao]
@@ -331,12 +289,7 @@ function mover(tarefa, direcao) {
   if (!podeMover(tarefa, direcao)) return
   const indice = visiveis.value.findIndex((item) => item.id === tarefa.id)
   const vizinha = visiveis.value[indice + direcao]
-  const ordem = [...ordemManual.value]
-  const indiceTarefa = ordem.indexOf(tarefa.id)
-  const indiceVizinha = ordem.indexOf(vizinha.id)
-  if (indiceTarefa < 0 || indiceVizinha < 0) return
-  ;[ordem[indiceTarefa], ordem[indiceVizinha]] = [ordem[indiceVizinha], ordem[indiceTarefa]]
-  ordemManual.value = ordem
+  ordemManual.value = moverNaOrdem(ordemManual.value, tarefa.id, vizinha.id)
   salvarOrdemManual()
 }
 
@@ -344,18 +297,120 @@ function corDaCategoria(id) {
   return categorias.value.find((c) => c.id === id)?.cor ?? '#9aa6b2'
 }
 
-function corDaPrioridade(prioridade) {
-  return {
-    Urgente_Importante: 'danger',
-    Importante_NaoUrgente: 'info',
-    Urgente_NaoImportante: 'warn',
-    NaoUrgente_NaoImportante: 'secondary',
-  }[prioridade]
+// ---------- Resumo do topo ----------
+const ABERTAS = ['Pendente', 'EmAndamento']
+const quantidadeAbertas = computed(() => principais.value.filter((t) => ABERTAS.includes(t.status)).length)
+const quantidadeAtrasadas = computed(() => principais.value.filter((t) => estaAtrasada(t)).length)
+const porcentagemCarga = computed(() => {
+  const s = sobrecarga.value
+  if (!s || s.tempoLivreMin <= 0) return s?.tempoEstimadoMin > 0 ? 100 : 0
+  return Math.min(100, Math.round((s.tempoEstimadoMin / s.tempoLivreMin) * 100))
+})
+
+// ---------- Grupos pelo prazo ----------
+function inicioDoDia(data) {
+  const d = new Date(data)
+  d.setHours(0, 0, 0, 0)
+  return d
 }
 
-function sairDaConta() {
-  sair()
-  router.push({ name: 'entrar' })
+// A semana vai de segunda a domingo, a mesma do planejamento (US11).
+function fimDaSemana(hoje) {
+  const fim = inicioDoDia(hoje)
+  const diasAteDomingo = (7 - fim.getDay()) % 7
+  fim.setDate(fim.getDate() + diasAteDomingo + 1)
+  return fim
+}
+
+function grupoDoPrazo(tarefa) {
+  if (estaAtrasada(tarefa)) return 'atrasadas'
+  const hoje = inicioDoDia(new Date())
+  const dia = inicioDoDia(tarefa.prazo)
+  const diferencaDias = Math.round((dia - hoje) / 86400000)
+  if (diferencaDias <= 0) return 'hoje'
+  if (diferencaDias === 1) return 'amanha'
+  if (dia < fimDaSemana(hoje)) return 'semana'
+  return 'depois'
+}
+
+const TITULOS_GRUPO = {
+  atrasadas: 'Atrasadas',
+  hoje: 'Hoje',
+  amanha: 'Amanhã',
+  semana: 'Esta semana',
+  depois: 'Depois',
+  noPrazo: 'No prazo',
+}
+
+// Sugestão + Abertas: grupos pelo prazo. Manual: só "Atrasadas" e "No prazo" (as setas não cruzam os dois).
+// Nos outros filtros a lista vem inteira, sem grupos. Dentro de cada grupo a ordem é a de "visiveis".
+const grupos = computed(() => {
+  if (filtro.value !== 'abertas') return [{ chave: 'todas', titulo: '', itens: visiveis.value }]
+  const chaveDe = modoOrdem.value === 'manual' ? (t) => (estaAtrasada(t) ? 'atrasadas' : 'noPrazo') : grupoDoPrazo
+  const mapa = new Map()
+  for (const tarefa of visiveis.value) {
+    const chave = chaveDe(tarefa)
+    if (!mapa.has(chave)) mapa.set(chave, [])
+    mapa.get(chave).push(tarefa)
+  }
+  const ordem = ['atrasadas', 'hoje', 'amanha', 'semana', 'depois', 'noPrazo']
+  return ordem.filter((c) => mapa.has(c)).map((c) => ({ chave: c, titulo: TITULOS_GRUPO[c], itens: mapa.get(c) }))
+})
+
+function formatarPrazoCurto(iso) {
+  const data = new Date(iso)
+  const grupo = grupoDoPrazo({ prazo: iso, status: 'Pendente' })
+  const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (grupo === 'hoje') return `hoje, ${hora}`
+  if (grupo === 'amanha') return `amanhã, ${hora}`
+  const dia = data.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
+  return `${dia}, ${hora}`
+}
+
+// ---------- Botões do cartão (US07) ----------
+const comecando = ref(null)
+const concluindo = ref(false)
+const tarefaConcluindo = ref(null)
+
+function acaoDoCartao(tarefa) {
+  if (tarefa.status === 'Pendente') return 'comecar'
+  const subtarefasAbertas = tarefa.subtarefasIds.length - tarefa.subtarefasConcluidas
+  if (tarefa.status === 'EmAndamento' && subtarefasAbertas === 0) return 'concluir'
+  return null
+}
+
+function trocarNaLista(tarefaAtualizada) {
+  tarefas.value = tarefas.value.map((t) => (t.id === tarefaAtualizada.id ? tarefaAtualizada : t))
+}
+
+async function comecar(tarefa) {
+  comecando.value = tarefa.id
+  try {
+    const atualizada = await api(`/tarefas/${tarefa.id}/status`, { metodo: 'PATCH', corpo: { status: 'EmAndamento' } })
+    trocarNaLista(atualizada)
+    toast.add({ severity: 'success', summary: 'Em andamento', detail: atualizada.titulo, life: 3000 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Não deu para começar', detail: e.message, life: 5000 })
+  } finally {
+    comecando.value = null
+  }
+}
+
+function abrirConcluir(tarefa) {
+  tarefaConcluindo.value = tarefa
+  concluindo.value = true
+}
+
+function aoConcluir(atualizada) {
+  trocarNaLista(atualizada)
+  // Tarefa concluída não recebe lembrete (US13).
+  lembretes.value = lembretes.value.filter((l) => l.tarefaId !== atualizada.id)
+  toast.add({
+    severity: 'success',
+    summary: 'Tarefa concluída',
+    detail: `${atualizada.titulo} · ${formatarDuracao(atualizada.tempoRealMin)} registrados`,
+    life: 4000,
+  })
 }
 
 // US13: os lembretes são conferidos ao abrir a tela e a cada minuto.
@@ -433,131 +488,287 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.topo {
+.tela-tarefas {
+  gap: 14px;
+}
+
+.cabecalho {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
 }
 
-.botoes-topo {
+.titulos {
   display: flex;
+  flex-direction: column;
   gap: 2px;
-  margin-right: -10px;
 }
 
-.ola {
+h1 {
+  margin: 0;
+}
+
+.hoje {
   font-size: 14px;
   color: var(--sgt-texto-suave);
 }
 
-h1 {
-  margin: 0 0 12px;
-  font-size: 26px;
+/* No celular, "Nova tarefa" é o botão redondo; no computador, o botão do topo. */
+.nova-topo {
+  display: none;
 }
 
-.atalhos-nav {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.atalhos-nav :deep(.p-button) {
+.botao-flutuante {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--sgt-altura-menu) + 16px);
+  z-index: 15;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--sgt-azul);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  background: #fff;
+  font-size: 20px;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgba(16, 24, 40, 0.22);
 }
 
-.filtro {
+@media (min-width: 960px) {
+  .nova-topo {
+    display: inline-flex;
+  }
+
+  .botao-flutuante {
+    display: none;
+  }
+}
+
+/* ---------- Resumo ---------- */
+.resumo {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-bottom: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
+.bloco-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.carga {
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+@media (min-width: 600px) {
+  .resumo {
+    grid-template-columns: 1fr 1fr 2fr;
+  }
+
+  .carga {
+    grid-column: auto;
+  }
+}
+
+.rotulo-resumo {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sgt-texto-suave);
+}
+
+.numero-resumo {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.numero-resumo small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sgt-texto-suave);
+}
+
+.vermelho {
+  color: var(--sgt-vermelho);
+}
+
+.laranja {
+  color: #b54708;
+}
+
+.barra {
+  height: 6px;
+  border-radius: 3px;
+  background: #f2f4f7;
+  overflow: hidden;
+}
+
+.barra-cheia {
+  height: 6px;
+  background: var(--sgt-azul);
+}
+
+.barra-cheia.laranja {
+  background: #f79009;
+}
+
+.aviso-carga {
+  font-size: 12px;
+  color: #b54708;
+}
+
+/* ---------- Lembretes ---------- */
 .lembretes {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 14px;
 }
 
 .lembrete {
-  margin: 0;
-}
-
-.conteudo-lembrete {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  border-radius: 10px;
+  color: #7a2e0e;
+  font-size: 14px;
 }
 
-.conteudo-lembrete .pi {
-  margin-right: 4px;
+.texto-lembrete {
+  flex: 1;
+  min-width: 0;
 }
 
-.conteudo-lembrete a {
+.texto-lembrete a {
   font-weight: 600;
   color: inherit;
 }
 
-.controles-ordem {
+/* ---------- Controles ---------- */
+.controles {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin: -4px 0 14px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.rotulo-ordem {
-  color: var(--sgt-texto-suave);
-  font-size: 13px;
+.filtro {
+  flex: 1 1 280px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
 }
 
+.seletor-ordem {
+  flex: 0 1 220px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.filtro :deep(.p-togglebutton),
 .seletor-ordem :deep(.p-togglebutton) {
-  min-height: 34px;
-  padding: 4px 10px;
   font-size: 13px;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
-.filtro :deep(.p-togglebutton) {
-  padding: 0;
-  min-height: 36px;
-  font-size: 13px;
+.dica-manual {
+  margin: -4px 0 0;
 }
 
-.filtro :deep(.p-togglebutton-content) {
-  width: 100%;
-  justify-content: center;
-  padding: 4px 2px;
-}
-
+/* ---------- Carregando e vazio ---------- */
 .carregando {
   display: flex;
-  justify-content: center;
-  padding: 48px 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.barra-cinza {
+  display: block;
+  width: 60%;
+  height: 12px;
+  border-radius: 6px;
+  background: #eaecf0;
+}
+
+.barra-cinza.larga {
+  width: 85%;
+  height: 14px;
 }
 
 .vazio {
-  margin-top: 32px;
-  padding: 32px 20px;
-  border: 1px dashed #c9d1da;
-  border-radius: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 32px 20px;
   text-align: center;
 }
 
-.vazio .pi {
-  font-size: 28px;
-  color: #9aa6b2;
+.icone-vazio {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  background: var(--sgt-azul-claro);
+  color: var(--sgt-azul);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
 }
 
 .vazio-titulo {
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* ---------- Grupos e cartões ---------- */
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.titulo-grupo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sgt-texto-suave);
+}
+
+.titulo-grupo::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--sgt-borda);
+}
+
+.titulo-grupo.atrasadas {
+  color: var(--sgt-vermelho);
+}
+
+.contagem {
+  font-weight: 500;
+  color: var(--sgt-texto-fraco);
 }
 
 .lista {
@@ -566,100 +777,117 @@ h1 {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.item-tarefa {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .cartao {
-  flex: 1;
-  min-width: 0;
-  background: #fff;
-  border: 1px solid var(--sgt-borda);
-  border-radius: 12px;
-  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  color: inherit;
-  text-decoration: none;
 }
 
 .cartao.atrasada {
-  border-color: #ef4444;
-  background: #fff7f7;
+  border-left: 3px solid #d92d20;
 }
 
-.etiqueta-atrasada {
-  align-self: flex-start;
-}
-
-.controles-manual {
+.link-cartao {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  color: var(--sgt-texto);
+  text-decoration: none;
+  border-radius: var(--sgt-raio);
 }
 
-.cartao:hover {
-  border-color: #b8c2cd;
-}
-
-.cartao:focus-visible {
-  outline: 2px solid var(--sgt-azul);
-  outline-offset: 2px;
+.link-cartao:hover {
+  background: #f9fafb;
 }
 
 .linha-titulo {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .titulo {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.3;
 }
 
-.descricao {
-  margin: 0;
-  font-size: 14px;
-  color: var(--sgt-texto-suave);
+.pontos {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #344054;
 }
 
 .detalhes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: 13px;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
   color: var(--sgt-texto-suave);
 }
 
 .detalhe {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.detalhe .pi {
-  font-size: 13px;
+.detalhe + .detalhe::before {
+  content: '·';
+  margin-right: 4px;
+  color: var(--sgt-texto-fraco);
 }
 
-.etiquetas {
+.prazo-atrasado {
+  color: var(--sgt-vermelho);
+  font-weight: 600;
+}
+
+.detalhes :deep(.p-tag) {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+.rodape-cartao {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+
+.acoes-cartao {
+  display: flex;
   gap: 6px;
 }
 
-.acoes {
-  margin-top: auto;
-  padding-top: 24px;
-  position: sticky;
-  bottom: 0;
-  padding-bottom: 8px;
-  background: linear-gradient(to bottom, transparent, var(--sgt-fundo) 30%);
+/* Em tela larga o botão do cartão fica à direita, na mesma linha. */
+@media (min-width: 700px) {
+  .cartao {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .link-cartao {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rodape-cartao {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px 14px 12px 0;
+  }
+
+  .rodape-cartao .dica:empty {
+    display: none;
+  }
 }
 </style>

@@ -1,14 +1,34 @@
 <!-- US14 - Ver relatório de desempenho: entregues no prazo x atrasadas, tempo estimado x real
-     e distribuição das tarefas por categoria. -->
+     e distribuição das tarefas por categoria. O filtro de período usa ?de= e ?ate= da API
+     (conta as tarefas com prazo dentro do período). As datas só aparecem ao escolher "Período". -->
 <template>
   <main class="tela">
     <header class="topo">
-      <RouterLink :to="{ name: 'tarefas' }" class="voltar" aria-label="Voltar">
-        <i class="pi pi-arrow-left" />
-      </RouterLink>
       <h1>Relatório de desempenho</h1>
-      <span class="espaco" />
     </header>
+
+    <section class="filtro-periodo" aria-label="Período do relatório">
+      <SelectButton
+        v-model="periodo"
+        :options="PERIODOS"
+        option-label="texto"
+        option-value="valor"
+        :allow-empty="false"
+        aria-label="Período"
+        class="seletor-periodo"
+      />
+      <div v-if="periodo === 'periodo'" class="datas">
+        <div class="campo">
+          <label for="relatorio-de">De</label>
+          <InputText id="relatorio-de" v-model="dataDe" type="date" :max="dataAte || undefined" />
+        </div>
+        <div class="campo">
+          <label for="relatorio-ate">Até</label>
+          <InputText id="relatorio-ate" v-model="dataAte" type="date" :min="dataDe || undefined" />
+        </div>
+      </div>
+      <span class="dica">{{ textoDoPeriodo }}</span>
+    </section>
 
     <Message v-if="erro" severity="error" :closable="false">{{ erro }}</Message>
 
@@ -18,8 +38,14 @@
 
     <section v-else-if="relatorio && relatorio.prazos.totalTarefas === 0" class="vazio">
       <i class="pi pi-chart-bar" />
-      <span class="vazio-titulo">Nenhuma tarefa cadastrada ainda</span>
-      <span class="dica">Cadastre e conclua tarefas para acompanhar prazos, tempo real e categorias.</span>
+      <template v-if="periodo === 'tudo'">
+        <span class="vazio-titulo">Nenhuma tarefa cadastrada ainda</span>
+        <span class="dica">Cadastre e conclua tarefas para acompanhar prazos, tempo real e categorias.</span>
+      </template>
+      <template v-else>
+        <span class="vazio-titulo">Nenhuma tarefa com prazo nesse período</span>
+        <span class="dica">Escolha outro período ou "Tudo" para ver todas as tarefas.</span>
+      </template>
     </section>
 
     <template v-else-if="relatorio">
@@ -172,17 +198,76 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import SelectButton from 'primevue/selectbutton'
 import ProgressSpinner from 'primevue/progressspinner'
 import Tag from 'primevue/tag'
 
 import { api } from '../servicos/api'
+import { dataCurta, dataTexto } from '../servicos/datas'
 import { formatarDuracao } from '../constantes'
 
 const relatorio = ref(null)
 const carregando = ref(true)
 const erro = ref('')
+
+// ---------- Período ----------
+const PERIODOS = [
+  { valor: 'semana', texto: 'Semana' },
+  { valor: 'mes', texto: 'Mês' },
+  { valor: 'periodo', texto: 'Período' },
+  { valor: 'tudo', texto: 'Tudo' },
+]
+const periodo = ref('mes')
+
+const hoje = new Date()
+const dataDe = ref(dataTexto(new Date(hoje.getFullYear(), hoje.getMonth(), 1)))
+const dataAte = ref(dataTexto(hoje))
+
+// Semana de segunda a domingo, a mesma do planejamento (US11).
+const intervalo = computed(() => {
+  if (periodo.value === 'tudo') return null
+  if (periodo.value === 'semana') {
+    const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - ((hoje.getDay() + 6) % 7))
+    const fim = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6)
+    return { de: dataTexto(inicio), ate: dataTexto(fim) }
+  }
+  if (periodo.value === 'mes') {
+    return {
+      de: dataTexto(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+      ate: dataTexto(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)),
+    }
+  }
+  return dataDe.value && dataAte.value ? { de: dataDe.value, ate: dataAte.value } : null
+})
+
+const textoDoPeriodo = computed(() => {
+  if (periodo.value === 'tudo') return 'Todas as tarefas, de qualquer data.'
+  if (!intervalo.value) return 'Escolha as duas datas.'
+  return `Tarefas com prazo de ${dataCurta(intervalo.value.de)} a ${dataCurta(intervalo.value.ate)}.`
+})
+
+async function carregar() {
+  if (periodo.value === 'periodo' && !intervalo.value) return
+  if (intervalo.value && intervalo.value.de > intervalo.value.ate) {
+    erro.value = 'A data "De" precisa ser igual ou anterior à data "Até".'
+    return
+  }
+  carregando.value = true
+  erro.value = ''
+  try {
+    const filtro = intervalo.value ? `?de=${intervalo.value.de}&ate=${intervalo.value.ate}` : ''
+    relatorio.value = await api(`/relatorios/desempenho${filtro}`)
+  } catch (e) {
+    erro.value = e.message
+  } finally {
+    carregando.value = false
+  }
+}
+
+watch(intervalo, carregar)
 
 const categoriasComTarefas = computed(() =>
   (relatorio.value?.porCategoria ?? []).filter((c) => c.quantidade > 0),
@@ -211,18 +296,38 @@ function textoDiferencaCurto(diferencaMin) {
   return diferencaMin > 0 ? `+${duracao}` : `-${duracao}`
 }
 
-onMounted(async () => {
-  try {
-    relatorio.value = await api('/relatorios/desempenho')
-  } catch (e) {
-    erro.value = e.message
-  } finally {
-    carregando.value = false
-  }
-})
+onMounted(carregar)
 </script>
 
 <style scoped>
+.filtro-periodo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.seletor-periodo {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.datas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--sgt-borda);
+  border-radius: 10px;
+}
+
+.datas :deep(input) {
+  width: 100%;
+  height: 42px;
+  font-family: inherit;
+}
+
 .topo {
   display: flex;
   align-items: center;
@@ -230,29 +335,13 @@ onMounted(async () => {
   margin-bottom: 12px;
 }
 
-.voltar {
-  width: 44px;
-  height: 44px;
-  margin-left: -10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sgt-texto);
-  text-decoration: none;
-}
 
-.voltar .pi {
-  font-size: 18px;
-}
 
 h1 {
   margin: 0;
   font-size: 18px;
 }
 
-.espaco {
-  width: 34px;
-}
 
 .carregando {
   display: flex;

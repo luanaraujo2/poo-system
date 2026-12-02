@@ -3,11 +3,7 @@
 <template>
   <main class="tela">
     <header class="topo">
-      <RouterLink :to="{ name: 'tarefas' }" class="voltar" aria-label="Voltar">
-        <i class="pi pi-arrow-left" />
-      </RouterLink>
       <h1>Histórico das tarefas</h1>
-      <span class="espaco" />
     </header>
 
     <Message v-if="erro" severity="error" :closable="false">{{ erro }}</Message>
@@ -195,29 +191,13 @@ onMounted(async () => {
   margin-bottom: 12px;
 }
 
-.voltar {
-  width: 44px;
-  height: 44px;
-  margin-left: -10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sgt-texto);
-  text-decoration: none;
-}
 
-.voltar .pi {
-  font-size: 18px;
-}
 
 h1 {
   margin: 0;
   font-size: 18px;
 }
 
-.espaco {
-  width: 34px;
-}
 
 .carregando {
   display: flex;

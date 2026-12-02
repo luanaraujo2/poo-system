@@ -2,9 +2,7 @@
 <template>
   <main class="tela">
     <header class="topo">
-      <RouterLink :to="{ name: 'tarefas' }" class="voltar" aria-label="Voltar"><i class="pi pi-arrow-left" /></RouterLink>
       <h1>Disponibilidade</h1>
-      <span class="espaco" />
     </header>
 
     <Message v-if="erro" severity="error" :closable="false">{{ erro }}</Message>
@@ -204,10 +202,7 @@ onMounted(carregar)
 
 <style scoped>
 .topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.voltar { width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: var(--sgt-texto); text-decoration: none; }
-.voltar .pi { font-size: 18px; }
 h1 { margin: 0; font-size: 18px; }
-.espaco { width: 34px; }
 .carregando { display: flex; justify-content: center; padding: 48px 0; }
 .aviso-lista { margin-top: 12px; }
 .lista { list-style: none; margin: 16px 0 24px; padding: 0; display: flex; flex-direction: column; gap: 8px; }

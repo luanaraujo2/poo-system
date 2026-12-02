@@ -10,6 +10,23 @@
       <span class="espaco" />
     </header>
 
+    <!-- Na edição, a tela se divide em abas para não ficar comprida demais no celular. -->
+    <nav v-if="modoEdicao && tarefaOriginal && !carregandoTarefa" class="abas" aria-label="Partes da tarefa">
+      <button
+        v-for="item in ABAS"
+        :key="item.valor"
+        type="button"
+        :class="['aba', { ativa: aba === item.valor }]"
+        :aria-current="aba === item.valor ? 'page' : undefined"
+        @click="trocarAba(item.valor)"
+      >
+        {{ item.texto }}
+        <span v-if="item.valor === 'subtarefas' && quantidadeSubtarefas" class="contador-aba">
+          {{ tarefaOriginal.subtarefasConcluidas }}/{{ quantidadeSubtarefas }}
+        </span>
+      </button>
+    </nav>
+
     <div v-if="carregandoTarefa" class="carregando">
       <ProgressSpinner style="width: 40px; height: 40px" stroke-width="4" />
     </div>
@@ -25,12 +42,13 @@
 
     <StatusTarefa
       v-if="modoEdicao && tarefaOriginal && !carregandoTarefa"
+      v-show="aba === 'detalhes'"
       :tarefa="tarefaOriginal"
       class="bloco"
       @atualizada="(tarefa) => (tarefaOriginal = tarefa)"
     />
 
-    <form v-show="!carregandoTarefa" id="form-tarefa" class="formulario" @submit.prevent="salvar">
+    <form v-show="!carregandoTarefa && aba === 'detalhes'" id="form-tarefa" class="formulario" @submit.prevent="salvar">
       <Message v-if="erro" severity="error" :closable="false">{{ erro }}</Message>
       <Message v-if="avisoAtrasada" severity="warn" :closable="false">
         Esta tarefa está atrasada. Dá para salvar sem mudar o prazo; se mudar, o novo prazo não pode ter passado.
@@ -120,8 +138,28 @@
         </div>
       </div>
 
+      <fieldset class="campo grupo-campos">
+        <legend class="rotulo">Prioridade *</legend>
+        <label class="chave">
+          <span class="textos-chave">
+            <span class="titulo-chave">Urgente</span>
+            <span class="dica">Ative se a tarefa precisa ser feita nos próximos dias.</span>
+          </span>
+          <ToggleSwitch v-model="urgente" aria-label="Urgente" />
+        </label>
+        <label class="chave">
+          <span class="textos-chave">
+            <span class="titulo-chave">Importante</span>
+            <span class="dica">Ative se ela faz diferença para seus objetivos (trabalho, estudo, saúde).</span>
+          </span>
+          <ToggleSwitch v-model="importante" aria-label="Importante" />
+        </label>
+        <span class="dica">Fica assim: <strong>{{ textoDe(PRIORIDADES, prioridade) }}</strong>.</span>
+      </fieldset>
+
       <div class="campo">
         <span id="rotulo-criticidade" class="rotulo">Criticidade *</span>
+        <span class="dica explicacao">Quanto maior, pior o prejuízo se ela não for feita ou der errado.</span>
         <SelectButton
           v-model="criticidade"
           :options="CRITICIDADES"
@@ -134,6 +172,7 @@
 
       <div class="campo">
         <span id="rotulo-complexidade" class="rotulo">Complexidade *</span>
+        <span class="dica explicacao">Quanto maior, mais esforço e concentração ela exige.</span>
         <SelectButton
           v-model="complexidade"
           :options="COMPLEXIDADES"
@@ -141,18 +180,6 @@
           option-value="valor"
           aria-labelledby="rotulo-complexidade"
           class="grade grade-3"
-        />
-      </div>
-
-      <div class="campo">
-        <span id="rotulo-prioridade" class="rotulo">Prioridade *</span>
-        <SelectButton
-          v-model="prioridade"
-          :options="PRIORIDADES"
-          option-label="texto"
-          option-value="valor"
-          aria-labelledby="rotulo-prioridade"
-          class="grade grade-2"
         />
       </div>
 
@@ -190,16 +217,24 @@
       </div>
     </form>
 
-    <div v-show="!carregandoTarefa" class="acoes">
+    <div v-show="!carregandoTarefa && aba === 'detalhes'" class="acoes">
       <Button label="Cancelar" severity="secondary" outlined size="large" @click="router.push(destinoVoltar)" />
       <Button type="submit" form="form-tarefa" label="Salvar" size="large" :loading="salvando" />
     </div>
     <span v-if="!modoEdicao" class="dica rodape">* campos obrigatórios. A tarefa começa como Pendente.</span>
 
-    <SubtarefasTarefa v-if="modoEdicao && tarefaOriginal && !carregandoTarefa" :tarefa="tarefaOriginal" class="bloco" />
-    <HistoricoTarefa v-if="modoEdicao && tarefaOriginal && !carregandoTarefa" :tarefa="tarefaOriginal" class="bloco" />
+    <SubtarefasTarefa
+      v-if="modoEdicao && tarefaOriginal && !carregandoTarefa && aba === 'subtarefas'"
+      :tarefa="tarefaOriginal"
+      class="bloco"
+    />
+    <HistoricoTarefa
+      v-if="modoEdicao && tarefaOriginal && !carregandoTarefa && aba === 'historico'"
+      :tarefa="tarefaOriginal"
+      class="bloco"
+    />
     <Button
-      v-if="modoEdicao && !carregandoTarefa && tarefaOriginal"
+      v-if="modoEdicao && !carregandoTarefa && tarefaOriginal && aba === 'detalhes'"
       label="Excluir tarefa"
       icon="pi pi-trash"
       severity="danger"
@@ -241,13 +276,15 @@ import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import SelectButton from 'primevue/selectbutton'
 import Textarea from 'primevue/textarea'
+import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 
 import HistoricoTarefa from '../components/HistoricoTarefa.vue'
 import StatusTarefa from '../components/StatusTarefa.vue'
 import SubtarefasTarefa from '../components/SubtarefasTarefa.vue'
 import { api } from '../servicos/api'
-import { COMPLEXIDADES, CRITICIDADES, LEMBRETE_PADRAO_MIN, OPCOES_LEMBRETE, PRIORIDADES, formatarDuracao } from '../constantes'
+import { daquiA, dataTexto, digitosParaHora, horaTexto, horaValida } from '../servicos/datas'
+import { COMPLEXIDADES, CRITICIDADES, LEMBRETE_PADRAO_MIN, OPCOES_LEMBRETE, PRIORIDADES, formatarDuracao, textoDe } from '../constantes'
 
 // id vem da rota /tarefas/:id; sem id, a tela é o cadastro.
 const props = defineProps({ id: { type: String, default: null } })
@@ -272,25 +309,6 @@ const destinoVoltar = computed(() => {
   return idPai ? { name: 'editar-tarefa', params: { id: String(idPai) } } : { name: 'tarefas' }
 })
 
-// Data no formato do campo de data do navegador (aaaa-mm-dd), no horário local.
-function dataTexto(data) {
-  const ano = data.getFullYear()
-  const mes = String(data.getMonth() + 1).padStart(2, '0')
-  const dia = String(data.getDate()).padStart(2, '0')
-  return `${ano}-${mes}-${dia}`
-}
-
-// Hora no formato do campo de hora (hh:mm), no horário local.
-function horaTexto(data) {
-  return `${String(data.getHours()).padStart(2, '0')}:${String(data.getMinutes()).padStart(2, '0')}`
-}
-
-function daquiA(dias) {
-  const data = new Date()
-  data.setDate(data.getDate() + dias)
-  return dataTexto(data)
-}
-
 const hojeTexto = dataTexto(new Date())
 
 const ATALHOS_PRAZO = [
@@ -313,7 +331,34 @@ const horas = ref(null)
 const minutos = ref(null)
 const criticidade = ref(null)
 const complexidade = ref(null)
-const prioridade = ref(null)
+// As duas chaves (Urgente e Importante) montam os 4 valores da prioridade (matriz de Eisenhower).
+// Começa com as duas desligadas: "Nem urgente nem importante".
+const prioridade = ref('NaoUrgente_NaoImportante')
+const PRIORIDADE_POR_CHAVES = {
+  'true-true': 'Urgente_Importante',
+  'false-true': 'Importante_NaoUrgente',
+  'true-false': 'Urgente_NaoImportante',
+  'false-false': 'NaoUrgente_NaoImportante',
+}
+const urgente = computed({
+  get: () => prioridade.value?.startsWith('Urgente') ?? false,
+  set: (valor) => (prioridade.value = PRIORIDADE_POR_CHAVES[`${valor}-${importante.value}`]),
+})
+const importante = computed({
+  get: () => ['Urgente_Importante', 'Importante_NaoUrgente'].includes(prioridade.value),
+  set: (valor) => (prioridade.value = PRIORIDADE_POR_CHAVES[`${urgente.value}-${valor}`]),
+})
+
+// Abas da edição. "?aba=subtarefas" abre direto numa delas.
+const ABAS = [
+  { valor: 'detalhes', texto: 'Detalhes' },
+  { valor: 'subtarefas', texto: 'Subtarefas' },
+  { valor: 'historico', texto: 'Histórico' },
+]
+const aba = ref(ABAS.some((a) => a.valor === route.query.aba) ? route.query.aba : 'detalhes')
+function trocarAba(valor) {
+  aba.value = valor
+}
 // US13: começa com o lembrete padrão de 24 horas antes do prazo.
 const lembreteMin = ref(LEMBRETE_PADRAO_MIN)
 const lembretePersonalizado = ref(false)
@@ -421,15 +466,8 @@ function preencher(tarefa) {
 
 // Campo de hora: aceita só números e coloca os dois-pontos sozinho (1800 vira 18:00).
 function formatarHora(evento) {
-  const digitos = evento.target.value.replace(/\D/g, '').slice(0, 4)
-  hora.value = digitos.length > 2 ? `${digitos.slice(0, 2)}:${digitos.slice(2)}` : digitos
+  hora.value = digitosParaHora(evento.target.value)
   evento.target.value = hora.value
-}
-
-function horaValida(texto) {
-  if (!/^\d{2}:\d{2}$/.test(texto)) return false
-  const [h, m] = texto.split(':').map(Number)
-  return h <= 23 && m <= 59
 }
 
 // Junta o dia com a hora (ou 23:59, se a hora ficar em branco), no horário local.
@@ -544,6 +582,89 @@ h1 {
   flex-direction: column;
   gap: 18px;
   margin-top: 10px;
+  padding: 18px 16px;
+  background: #fff;
+  border: 1px solid var(--sgt-borda);
+  border-radius: var(--sgt-raio);
+}
+
+/* ---------- Abas da edição ---------- */
+.abas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 4px 0 6px;
+  border-bottom: 1px solid var(--sgt-borda);
+}
+
+.aba {
+  height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sgt-texto-suave);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.aba.ativa {
+  border-bottom-color: var(--sgt-azul);
+  color: var(--sgt-texto);
+  font-weight: 600;
+}
+
+.contador-aba {
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: #f2f4f7;
+  font-size: 11px;
+  font-weight: 600;
+  color: #344054;
+}
+
+/* ---------- Prioridade com chaves ---------- */
+.grupo-campos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.grupo-campos > legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.chave {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid var(--sgt-borda);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.textos-chave {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.titulo-chave {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.explicacao {
+  margin-top: -4px;
 }
 
 .chips {
@@ -585,9 +706,10 @@ h1 {
   gap: 10px;
 }
 
-.rotulo-pequeno {
-  font-size: 13px !important;
-  font-weight: 500 !important;
+/* Mais específico que ".campo > label" do estilo.css, então não precisa de !important. */
+.campo > label.rotulo-pequeno {
+  font-size: 13px;
+  font-weight: 500;
   color: var(--sgt-texto-suave);
 }
 
