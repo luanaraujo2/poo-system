@@ -40,7 +40,10 @@
   --sgt-azul-claro: #eaf1fb;
   --sgt-azul-escuro: #1a3f78;
   --sgt-vermelho: #b42318;
-  --sgt-raio: 12px;
+  --sgt-raio: 14px;
+  --sgt-sombra: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --sgt-sombra-alta: 0 4px 6px -2px rgba(16, 24, 40, 0.05), 0 12px 16px -4px rgba(16, 24, 40, 0.08);
+  --sgt-transicao: 160ms cubic-bezier(0.2, 0, 0, 1);
   --sgt-altura-menu: 64px;
   --sgt-largura-lateral: 248px;
 }
@@ -56,6 +59,68 @@ body {
   color: var(--sgt-texto);
   font-family: 'IBM Plex Sans', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #c7d7f0;
+}
+
+/* Botões do PrimeVue: leve elevação ao passar o mouse e ao apertar. */
+.p-button {
+  transition:
+    background var(--sgt-transicao),
+    box-shadow var(--sgt-transicao),
+    transform var(--sgt-transicao);
+}
+
+.p-button:not(.p-button-text):not(.p-button-outlined):not(:disabled):hover {
+  box-shadow: 0 4px 10px -2px rgba(36, 87, 166, 0.35);
+}
+
+.p-button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+/* Janelas (Dialog) e avisos (Toast) com sombra mais suave. */
+.p-dialog {
+  box-shadow: 0 24px 48px -12px rgba(16, 24, 40, 0.25);
+}
+
+.p-dialog-mask {
+  backdrop-filter: blur(2px);
+}
+
+.p-toast-message {
+  border-radius: var(--sgt-raio);
+  box-shadow: var(--sgt-sombra-alta);
+}
+
+/* Foco visível e igual em todo o app (teclado). */
+:focus-visible {
+  outline: 2px solid var(--sgt-azul);
+  outline-offset: 2px;
+}
+
+/* Troca de tela com um esmaecer rápido (App.vue). */
+.troca-tela-enter-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.troca-tela-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
 }
 
 a {
@@ -146,4 +211,5 @@ a {
   background: var(--sgt-superficie);
   border: 1px solid var(--sgt-borda);
   border-radius: var(--sgt-raio);
+  box-shadow: var(--sgt-sombra);
 }

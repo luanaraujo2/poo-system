@@ -319,7 +319,8 @@ onMounted(carregar)
   padding: 12px;
   background: #fff;
   border: 1px solid var(--sgt-borda);
-  border-radius: 10px;
+  border-radius: var(--sgt-raio);
+  box-shadow: var(--sgt-sombra);
 }
 
 .datas :deep(input) {
@@ -373,12 +374,13 @@ h1 {
 .cartao {
   background: #fff;
   border: 1px solid var(--sgt-borda);
-  border-radius: 12px;
+  border-radius: var(--sgt-raio);
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin-bottom: 14px;
+  box-shadow: var(--sgt-sombra);
 }
 
 h2 {

@@ -320,7 +320,8 @@ h2 {
   padding: 0;
   background: #fff;
   border: 1px solid var(--sgt-borda);
-  border-radius: 12px;
+  border-radius: var(--sgt-raio);
+  box-shadow: var(--sgt-sombra);
 }
 
 .item {
