@@ -149,7 +149,7 @@ Resposta 201 (a mesma forma vale para `GET /api/tarefas` e `GET /api/tarefas/{id
 
 ## Subtarefas (US06)
 
-Para criar uma tarefa já como subtarefa, mande `"tarefaPaiId": 1` no `POST /api/tarefas`, junto com os outros campos. A soma das estimativas das subtarefas não pode passar da estimativa da tarefa principal, e uma tarefa concluída não recebe subtarefas novas.
+Para criar uma tarefa já como subtarefa, mande `"tarefaPaiId": 1` no `POST /api/tarefas`, junto com os outros campos. A soma das estimativas das subtarefas não pode passar da estimativa da tarefa principal, e uma tarefa concluída ou cancelada não recebe subtarefas novas. Uma tarefa também não pode virar subtarefa de uma tarefa que já está abaixo dela, em qualquer nível (X > Y > Z e depois X dentro de Z devolve 400). Excluir uma tarefa apaga todas as subtarefas abaixo dela, em todos os níveis.
 
 `POST /api/tarefas/{idPai}/subtarefas/{idFilha}` vincula uma tarefa que já existe, com as mesmas regras.
 

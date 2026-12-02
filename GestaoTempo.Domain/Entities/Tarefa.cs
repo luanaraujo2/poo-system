@@ -135,6 +135,8 @@ public class Tarefa
             throw new ArgumentNullException(nameof(subtarefa));
         if (Status == StatusTarefa.Concluida)
             throw new InvalidOperationException("Não é possível adicionar subtarefas a uma tarefa concluída.");
+        if (Status == StatusTarefa.Cancelada)
+            throw new InvalidOperationException("Não é possível adicionar subtarefas a uma tarefa cancelada.");
         if (subtarefa == this)
             throw new InvalidOperationException("Uma tarefa não pode ser subtarefa dela mesma.");
         if (subtarefa.UsuarioId != UsuarioId)
