@@ -97,11 +97,12 @@ watch(() => [props.tarefa.id, props.tarefa.status], carregar, { immediate: true 
 .cartao-historico {
   background: #fff;
   border: 1px solid var(--sgt-borda);
-  border-radius: 12px;
+  border-radius: var(--sgt-raio);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: var(--sgt-sombra);
 }
 
 .cabecalho {

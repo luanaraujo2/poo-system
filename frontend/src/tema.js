@@ -3,6 +3,17 @@ import Aura from '@primeuix/themes/aura'
 
 // Tema do PrimeVue com o azul do protótipo da Sprint 2 (#2457A6).
 export const TemaSgt = definePreset(Aura, {
+  // Cantos mais arredondados em botões, campos e janelas (acabamento visual de dez/2026).
+  primitive: {
+    borderRadius: {
+      none: '0',
+      xs: '4px',
+      sm: '6px',
+      md: '10px',
+      lg: '12px',
+      xl: '16px',
+    },
+  },
   semantic: {
     primary: {
       50: '#eef4fb',

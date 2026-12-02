@@ -16,15 +16,20 @@
     <!-- US09: alerta quando as tarefas abertas da semana passam do tempo livre. -->
     <section v-if="sobrecarga" class="resumo" aria-label="Resumo">
       <div class="cartao-sgt bloco-resumo">
+        <span class="icone-resumo azul" aria-hidden="true"><i class="pi pi-list" /></span>
         <span class="rotulo-resumo">Abertas</span>
         <span class="numero-resumo">{{ quantidadeAbertas }}</span>
       </div>
       <div class="cartao-sgt bloco-resumo">
+        <span :class="['icone-resumo', quantidadeAtrasadas > 0 ? 'vermelho-claro' : 'cinza']" aria-hidden="true"><i class="pi pi-exclamation-circle" /></span>
         <span class="rotulo-resumo">Atrasadas</span>
         <span :class="['numero-resumo', { vermelho: quantidadeAtrasadas > 0 }]">{{ quantidadeAtrasadas }}</span>
       </div>
       <div class="cartao-sgt bloco-resumo carga">
-        <span class="rotulo-resumo">Carga da semana</span>
+        <span class="linha-rotulo">
+          <span :class="['icone-resumo', sobrecarga.sobrecargaMin > 0 ? 'laranja-claro' : 'verde-claro']" aria-hidden="true"><i class="pi pi-clock" /></span>
+          <span class="rotulo-resumo">Carga da semana</span>
+        </span>
         <span :class="['numero-resumo', { laranja: sobrecarga.sobrecargaMin > 0 }]">
           {{ formatarDuracao(sobrecarga.tempoEstimadoMin) }}
           <small>de {{ formatarDuracao(sobrecarga.tempoLivreMin) }} livres</small>
@@ -111,12 +116,13 @@
         <h2 v-if="grupo.titulo" :class="['titulo-grupo', grupo.chave]">
           {{ grupo.titulo }} <span class="contagem">{{ grupo.itens.length }}</span>
         </h2>
-        <ul class="lista">
+        <!-- TransitionGroup anima o cartão que entra, sai ou muda de lugar (ex.: ao concluir ou usar as setas). -->
+        <TransitionGroup tag="ul" name="cartao-lista" class="lista">
           <li v-for="tarefa in grupo.itens" :key="tarefa.id" :class="['cartao-sgt', 'cartao', { atrasada: estaAtrasada(tarefa) }]">
             <RouterLink :to="{ name: 'editar-tarefa', params: { id: tarefa.id } }" class="link-cartao">
               <span class="linha-titulo">
                 <span class="titulo">{{ tarefa.titulo }}</span>
-                <span class="pontos" :title="`Pontuação ${pontuacao(tarefa)} de 100`">{{ pontuacao(tarefa) }}</span>
+                <span class="pontos" :title="`Pontuação ${pontuacao(tarefa)} de 100`">{{ pontuacao(tarefa) }}<small>pts</small></span>
               </span>
               <span class="detalhes">
                 <span class="detalhe">
@@ -178,7 +184,7 @@
               </div>
             </div>
           </li>
-        </ul>
+        </TransitionGroup>
       </section>
     </template>
 
@@ -519,7 +525,15 @@ h1 {
   display: none;
 }
 
+.botao-flutuante:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(16, 24, 40, 0.25);
+}
+
 .botao-flutuante {
+  transition:
+    transform var(--sgt-transicao),
+    box-shadow var(--sgt-transicao);
   position: fixed;
   right: 16px;
   bottom: calc(var(--sgt-altura-menu) + 16px);
@@ -527,7 +541,7 @@ h1 {
   width: 56px;
   height: 56px;
   border-radius: 28px;
-  background: var(--sgt-azul);
+  background: linear-gradient(135deg, #3a73cf 0%, var(--sgt-azul) 60%);
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -575,6 +589,52 @@ h1 {
   .carga {
     grid-column: auto;
   }
+}
+
+.icone-resumo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.linha-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.linha-rotulo .icone-resumo {
+  margin-bottom: 0;
+}
+
+.icone-resumo.azul {
+  background: var(--sgt-azul-claro);
+  color: var(--sgt-azul);
+}
+
+.icone-resumo.cinza {
+  background: #f2f4f7;
+  color: var(--sgt-texto-suave);
+}
+
+.icone-resumo.vermelho-claro {
+  background: #fef3f2;
+  color: var(--sgt-vermelho);
+}
+
+.icone-resumo.laranja-claro {
+  background: #fffaeb;
+  color: #b54708;
+}
+
+.icone-resumo.verde-claro {
+  background: #ecfdf3;
+  color: #067647;
 }
 
 .rotulo-resumo {
@@ -632,6 +692,7 @@ h1 {
 }
 
 .lembrete {
+  box-shadow: var(--sgt-sombra);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -772,6 +833,7 @@ h1 {
 }
 
 .lista {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -783,6 +845,36 @@ h1 {
 .cartao {
   display: flex;
   flex-direction: column;
+  transition:
+    box-shadow var(--sgt-transicao),
+    transform var(--sgt-transicao),
+    border-color var(--sgt-transicao);
+}
+
+.cartao:hover {
+  border-color: var(--sgt-borda-forte);
+  box-shadow: var(--sgt-sombra-alta);
+  transform: translateY(-1px);
+}
+
+/* Animação dos cartões da lista. */
+.cartao-lista-move,
+.cartao-lista-enter-active,
+.cartao-lista-leave-active {
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease;
+}
+
+.cartao-lista-enter-from,
+.cartao-lista-leave-to {
+  opacity: 0;
+  transform: translateX(-12px);
+}
+
+.cartao-lista-leave-active {
+  position: absolute;
+  width: 100%;
 }
 
 .cartao.atrasada {
@@ -799,8 +891,8 @@ h1 {
   border-radius: var(--sgt-raio);
 }
 
-.link-cartao:hover {
-  background: #f9fafb;
+.link-cartao:hover .titulo {
+  color: var(--sgt-azul-escuro);
 }
 
 .linha-titulo {
@@ -817,10 +909,28 @@ h1 {
 }
 
 .pontos {
-  font-size: 15px;
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #344054;
+}
+
+.pontos small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sgt-texto-suave);
+}
+
+.atrasada .pontos {
+  background: #fef3f2;
+  color: var(--sgt-vermelho);
 }
 
 .detalhes {

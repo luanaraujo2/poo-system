@@ -206,7 +206,9 @@ h1 { margin: 0; font-size: 18px; }
 .carregando { display: flex; justify-content: center; padding: 48px 0; }
 .aviso-lista { margin-top: 12px; }
 .lista { list-style: none; margin: 16px 0 24px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.item { min-height: 56px; display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 14px; background: #fff; border: 1px solid var(--sgt-borda); border-radius: 10px; }
+.item { min-height: 56px; display: flex; align-items: center; gap: 4px; padding: 8px 10px 8px 14px; background: #fff; border: 1px solid var(--sgt-borda); border-radius: var(--sgt-raio);
+  box-shadow: var(--sgt-sombra);
+}
 .texto { display: flex; flex: 1; flex-direction: column; gap: 3px; }
 .nome { font-weight: 600; }
 .campos-edicao { display: flex; flex: 1; align-items: center; gap: 6px; flex-wrap: wrap; }

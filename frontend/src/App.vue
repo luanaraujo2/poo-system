@@ -24,8 +24,13 @@
   </div>
   <!-- As outras telas ficam dentro da moldura com o menu. -->
   <LayoutApp v-else>
-    <!-- A chave faz a tela recarregar ao trocar entre "Nova tarefa" e "Editar tarefa", que usam o mesmo componente. -->
-    <RouterView :key="$route.fullPath" />
+    <!-- A chave faz a tela recarregar ao trocar entre "Nova tarefa" e "Editar tarefa", que usam o mesmo componente.
+         A troca de tela entra com um esmaecer rápido (classe troca-tela no estilo.css). -->
+    <RouterView v-slot="{ Component, route }">
+      <Transition name="troca-tela" mode="out-in">
+        <component :is="Component" :key="route.fullPath" />
+      </Transition>
+    </RouterView>
   </LayoutApp>
 </template>
 
@@ -54,7 +59,9 @@ import LayoutApp from './components/LayoutApp.vue'
     justify-content: space-between;
     gap: 40px;
     padding: 48px 56px;
-    background: var(--sgt-azul);
+    background:
+      radial-gradient(120% 80% at 100% 0%, rgba(124, 160, 230, 0.35) 0%, rgba(36, 87, 166, 0) 60%),
+      linear-gradient(160deg, #2a62b8 0%, #1d4a8f 100%);
     color: #fff;
   }
 
@@ -78,8 +85,9 @@ import LayoutApp from './components/LayoutApp.vue'
 .logo {
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
   display: inline-flex;
   align-items: center;
   justify-content: center;

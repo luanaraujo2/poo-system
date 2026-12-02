@@ -112,7 +112,8 @@ function sairDaConta() {
   z-index: 20;
   height: var(--sgt-altura-menu);
   padding-bottom: env(safe-area-inset-bottom);
-  background: #fff;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: saturate(180%) blur(12px);
   border-top: 1px solid var(--sgt-borda);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -130,13 +131,25 @@ function sairDaConta() {
   font-weight: 500;
 }
 
+/* O ícone fica dentro de uma "pílula" que acende no item ativo. */
 .item-baixo i {
+  width: 52px;
+  height: 28px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 18px;
+  transition: background var(--sgt-transicao);
 }
 
 .item-baixo.ativo {
-  color: var(--sgt-azul);
+  color: var(--sgt-azul-escuro);
   font-weight: 600;
+}
+
+.item-baixo.ativo i {
+  background: var(--sgt-azul-claro);
 }
 
 /* ---------- Computador: menu na lateral ---------- */
@@ -180,8 +193,9 @@ function sairDaConta() {
 .logo {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background: var(--sgt-azul);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #3a73cf 0%, var(--sgt-azul) 55%, #1a3f78 100%);
+  box-shadow: 0 2px 6px rgba(36, 87, 166, 0.35);
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -201,6 +215,10 @@ function sairDaConta() {
 }
 
 .item-lateral {
+  position: relative;
+  transition:
+    background var(--sgt-transicao),
+    color var(--sgt-transicao);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -222,6 +240,18 @@ function sairDaConta() {
   background: var(--sgt-azul-claro);
   color: var(--sgt-azul-escuro);
   font-weight: 600;
+}
+
+/* Barrinha azul à esquerda do item ativo. */
+.item-lateral.ativo::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sgt-azul);
 }
 
 .usuario {

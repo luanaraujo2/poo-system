@@ -586,6 +586,7 @@ h1 {
   background: #fff;
   border: 1px solid var(--sgt-borda);
   border-radius: var(--sgt-raio);
+  box-shadow: var(--sgt-sombra);
 }
 
 /* ---------- Abas da edição ---------- */

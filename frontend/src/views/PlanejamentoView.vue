@@ -435,11 +435,12 @@ h1 {
 .resumo {
   background: #fff;
   border: 1px solid var(--sgt-borda);
-  border-radius: 12px;
+  border-radius: var(--sgt-raio);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: var(--sgt-sombra);
 }
 
 .resumo-texto {
@@ -490,11 +491,12 @@ h2 {
 .bloco {
   background: #fff;
   border: 1px solid var(--sgt-borda);
-  border-radius: 12px;
+  border-radius: var(--sgt-raio);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: var(--sgt-sombra);
 }
 
 .bloco.passado {
@@ -586,12 +588,13 @@ h2 {
 .cartao-sem-espaco {
   background: #fff;
   border: 1px solid #f59e0b;
-  border-radius: 12px;
+  border-radius: var(--sgt-raio);
   padding: 12px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  box-shadow: var(--sgt-sombra);
 }
 
 .etiqueta-motivo {
