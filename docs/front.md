@@ -32,7 +32,7 @@ O app é pensado primeiro para o celular. Depois do login, as telas ficam dentro
 | Arquivo | Função |
 |---|---|
 | `src/main.js` | Cria o app, registra PrimeVue, rotas e o aviso de sessão expirada |
-| `src/router.js` | Rotas e proteção das telas que exigem login |
+| `src/router.js` | Rotas e proteção das telas que exigem login; cada tela é baixada só quando é aberta |
 | `src/servicos/api.js` | Chamadas à API com o token. Em 401 com sessão ativa, avisa que a sessão expirou |
 | `src/servicos/sessao.js` | Guarda o token, a validade e o usuário no `localStorage` (chave `sgt.sessao`). Sair é apagar |
 | `src/constantes.js` | Só repassa `textos.js` e `formatadores.js`, para as telas importarem de um lugar só |
@@ -41,8 +41,8 @@ O app é pensado primeiro para o celular. Depois do login, as telas ficam dentro
 | `src/servicos/datas.js` | Funções de data e hora dos formulários (aaaa-mm-dd, hh:mm, "daqui a N dias") |
 | `src/servicos/ordemTarefas.js` | Pontuação, atraso e ordem das tarefas (US10), com testes em `frontend/test` |
 | `src/components/LayoutApp.vue` | Moldura com o menu: embaixo no celular, na lateral no computador |
-| `src/components/ConcluirTarefa.vue` | Janela "Concluir tarefa" do cartão, que pergunta o tempo real gasto (US07 e US14) |
-| `src/components/StatusTarefa.vue` | Status da tarefa e diálogo do tempo real ao concluir (US07) |
+| `src/components/ConcluirTarefa.vue` | Janela "Concluir tarefa", que pergunta o tempo real gasto; usada no cartão da lista e na tela da tarefa (US07 e US14) |
+| `src/components/StatusTarefa.vue` | Status da tarefa; para concluir, abre a janela `ConcluirTarefa` (US07) |
 | `src/components/SubtarefasTarefa.vue` | Lista de subtarefas, soma das estimativas e botão "Adicionar subtarefa" (US06) |
 | `src/components/HistoricoTarefa.vue` | Linha do tempo de mudanças de status e tempo em cada etapa (US12) |
 | `src/views/DisponibilidadeView.vue` | Cadastro, edição e exclusão dos blocos semanais de tempo livre (US08) |
@@ -95,7 +95,7 @@ Os erros de regra voltam da API como `{ "mensagem": "..." }` e a tela mostra ess
 - Ao escolher **Concluída**, a tela pergunta o tempo real gasto, já sugerindo a estimativa.
 - Tarefa concluída mostra a data da conclusão e o tempo real, e não muda mais de status.
 - Em "Minhas tarefas", o filtro separa **Abertas** (pendentes e em andamento), **Concluídas**, **Canceladas** e **Todas**.
-- Cada cartão tem um botão direto: **Começar** (Pendente vai para Em andamento) e **Concluir** (Em andamento sem subtarefa aberta). Concluir abre a janela que pergunta o tempo real, com botões de mais e menos 15 minutos.
+- Cada cartão tem um botão direto: **Começar** (Pendente vai para Em andamento) e **Concluir** (Em andamento sem subtarefa aberta). Concluir abre a janela que pergunta o tempo real, com botões de mais e menos (de 5 em 5 minutos até 1 hora, depois de 15 em 15). Subtarefa cancelada não conta como aberta.
 
 ## Disponibilidade (US08)
 

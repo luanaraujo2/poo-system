@@ -99,7 +99,7 @@
         <div class="prazo-hora">
           <div class="campo">
             <label for="prazo" class="rotulo-pequeno">Dia</label>
-            <InputText id="prazo" v-model="prazo" type="date" :min="dataMinima" />
+            <InputText id="prazo" v-model="prazo" type="date" :min="dataMinima" :max="prazoMaximo" />
           </div>
           <div class="campo">
             <label for="hora" class="rotulo-pequeno">Hora (opcional)</label>
@@ -114,7 +114,10 @@
             />
           </div>
         </div>
-        <span class="dica">O prazo não pode ser uma data que já passou. Sem hora, vale até 23:59.</span>
+        <span v-if="tarefaPai" class="dica">
+          Subtarefa: o prazo vai até o prazo da tarefa principal ({{ formatarPrazo(tarefaPai.prazo) }}).
+        </span>
+        <span v-else class="dica">O prazo não pode ser uma data que já passou. Sem hora, vale até 23:59.</span>
       </div>
 
       <div class="campo">
@@ -284,7 +287,7 @@ import StatusTarefa from '../components/StatusTarefa.vue'
 import SubtarefasTarefa from '../components/SubtarefasTarefa.vue'
 import { api } from '../servicos/api'
 import { daquiA, dataTexto, digitosParaHora, horaTexto, horaValida } from '../servicos/datas'
-import { COMPLEXIDADES, CRITICIDADES, LEMBRETE_PADRAO_MIN, OPCOES_LEMBRETE, PRIORIDADES, formatarDuracao, textoDe } from '../constantes'
+import { COMPLEXIDADES, CRITICIDADES, LEMBRETE_PADRAO_MIN, OPCOES_LEMBRETE, PRIORIDADES, formatarDuracao, formatarPrazo, textoDe } from '../constantes'
 
 // id vem da rota /tarefas/:id; sem id, a tela é o cadastro.
 const props = defineProps({ id: { type: String, default: null } })
@@ -406,6 +409,9 @@ const dataMinima = computed(() =>
   modoEdicao.value && prazoOriginal.value.dia && prazoOriginal.value.dia < hojeTexto ? prazoOriginal.value.dia : hojeTexto,
 )
 
+// Subtarefa: o prazo não passa do prazo da tarefa principal.
+const prazoMaximo = computed(() => (tarefaPai.value ? dataTexto(new Date(tarefaPai.value.prazo)) : undefined))
+
 const totalMinutos = computed(() => (horas.value ?? 0) * 60 + (minutos.value ?? 0))
 
 function definirTempo(total) {
@@ -472,8 +478,10 @@ function formatarHora(evento) {
 
 // Junta o dia com a hora (ou 23:59, se a hora ficar em branco), no horário local.
 // Na edição, se o dia e a hora não mudaram, devolve o prazo gravado sem mexer nos segundos.
+// Subtarefa sem hora, no mesmo dia do prazo da tarefa principal, fica com a hora da principal.
 function prazoParaEnviar() {
   if (!prazoMudou.value) return tarefaOriginal.value.prazo
+  if (tarefaPai.value && !hora.value && prazo.value === prazoMaximo.value) return tarefaPai.value.prazo
   return new Date(`${prazo.value}T${hora.value || '23:59'}:00`).toISOString()
 }
 
@@ -484,6 +492,8 @@ function conferir() {
   if (!prazo.value) return 'O prazo é obrigatório.'
   if (prazoMudou.value && prazo.value < hojeTexto) return 'O prazo não pode ser uma data que já passou.'
   if (hora.value && !horaValida(hora.value)) return 'Hora inválida. Digite só os números, ex.: 1800 para 18:00.'
+  if (tarefaPai.value && prazoMudou.value && new Date(prazoParaEnviar()) > new Date(tarefaPai.value.prazo))
+    return `O prazo da subtarefa não pode passar do prazo da tarefa principal (${formatarPrazo(tarefaPai.value.prazo)}).`
   if (totalMinutos.value <= 0) return 'O tempo estimado é obrigatório.'
   if (!criticidade.value) return 'Informe a criticidade.'
   if (!complexidade.value) return 'Informe a complexidade.'

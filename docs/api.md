@@ -134,6 +134,7 @@ Resposta 201 (a mesma forma vale para `GET /api/tarefas` e `GET /api/tarefas/{id
   "tempoRealMin": 0,
   "subtarefasMin": 0,
   "subtarefasConcluidas": 0,
+  "subtarefasAbertas": 0,
   "lembreteMin": 1440
 }
 ```
@@ -144,12 +145,15 @@ Resposta 201 (a mesma forma vale para `GET /api/tarefas` e `GET /api/tarefas/{id
 | `tarefaPaiId` | Id da tarefa principal, se for subtarefa (US06) |
 | `subtarefasMin` | Soma das estimativas das subtarefas (US06) |
 | `subtarefasConcluidas` | Quantas subtarefas estão concluídas (US06) |
+| `subtarefasAbertas` | Quantas subtarefas ainda estão pendentes ou em andamento; com `0`, a tarefa principal pode ser concluída (US06 e US07) |
 | `concluidoEm` e `tempoRealMin` | Data e hora da conclusão e tempo real gasto, gravados ao concluir (US07) |
 | `lembreteMin` | Minutos antes do prazo para lembrar; padrão `1440` (24 horas), `null` sem lembrete (US13) |
 
 ## Subtarefas (US06)
 
 Para criar uma tarefa já como subtarefa, mande `"tarefaPaiId": 1` no `POST /api/tarefas`, junto com os outros campos. A soma das estimativas das subtarefas não pode passar da estimativa da tarefa principal, e uma tarefa concluída ou cancelada não recebe subtarefas novas. Uma tarefa também não pode virar subtarefa de uma tarefa que já está abaixo dela, em qualquer nível (X > Y > Z e depois X dentro de Z devolve 400). Excluir uma tarefa apaga todas as subtarefas abaixo dela, em todos os níveis.
+
+O prazo da subtarefa não pode passar do prazo da tarefa principal. Na edição (`PUT`), a subtarefa também não pode aumentar a estimativa além do que sobra na tarefa principal, e a tarefa principal não pode ter o prazo antecipado para antes do prazo das subtarefas.
 
 `POST /api/tarefas/{idPai}/subtarefas/{idFilha}` vincula uma tarefa que já existe, com as mesmas regras.
 
@@ -266,7 +270,7 @@ As regras de nome, e-mail, título, tempo estimado e prazo ficam nos construtore
 **Status (US07)**
 - Valores: `Pendente`, `EmAndamento`, `Concluida` e `Cancelada`.
 - Para concluir, o tempo real gasto é obrigatório e maior que zero. A data e a hora da conclusão são gravadas sozinhas.
-- A tarefa principal só é concluída quando todas as subtarefas estão concluídas.
+- A tarefa principal só é concluída quando nenhuma subtarefa está pendente ou em andamento. Subtarefa cancelada não impede.
 - Tarefa concluída não muda mais de status (regra da classe `Tarefa`).
 - Toda alteração real de status (e o cadastro inicial) fica registrada em `historico_status` (US12).
 

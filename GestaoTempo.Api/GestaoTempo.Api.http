@@ -8,6 +8,7 @@
 # Teste 61 (US09 - sobrecarga semanal): compara a carga aberta da semana com os blocos livres.
 # Testes 62 a 76 (US11 a US14): planejamento, histórico, lembretes e relatório de desempenho.
 # Testes 77 a 91 (US06): vínculo de subtarefas em vários níveis, ciclos, exclusão em cadeia e tarefa-pai cancelada.
+# Testes 92 a 103 (US06, US07 e US08): prazo e estimativa da subtarefa dentro da tarefa principal, subtarefa cancelada e ordem dos dias.
 @usuario = 1
 
 ### A. US01 - Criar conta (esperado: 201)
@@ -939,4 +940,152 @@ X-Usuario-Id: {{usuario}}
 
 ### 91. US06 - Vincular tarefa existente dentro da tarefa cancelada (esperado: 400 "Não é possível adicionar subtarefas a uma tarefa cancelada.")
 POST {{host}}/api/tarefas/{{paiCancelada.response.body.id}}/subtarefas/{{us06Pai2.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 92. US06 - Tarefa principal de 1 hora, prazo em 20 dias (esperado: 201)
+# @name revPai
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Organizar a mudança",
+  "prazo": "{{$datetime iso8601 20 d}}",
+  "estimativaMin": 60,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 93. US06 - Subtarefa de 30 min, prazo em 10 dias (esperado: 201)
+# @name revSubA
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Separar caixas",
+  "prazo": "{{$datetime iso8601 10 d}}",
+  "estimativaMin": 30,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente",
+  "tarefaPaiId": {{revPai.response.body.id}}
+}
+
+### 94. US06 - Outra subtarefa de 30 min (esperado: 201)
+# @name revSubB
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Contratar frete",
+  "prazo": "{{$datetime iso8601 10 d}}",
+  "estimativaMin": 30,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente",
+  "tarefaPaiId": {{revPai.response.body.id}}
+}
+
+### 95. US06 - Subtarefa com prazo depois do prazo da principal (esperado: 400 "O prazo da subtarefa não pode passar do prazo da tarefa principal.")
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Pintar a casa",
+  "prazo": "{{$datetime iso8601 30 d}}",
+  "estimativaMin": 10,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente",
+  "tarefaPaiId": {{revPai.response.body.id}}
+}
+
+### 96. US05 - Aumentar a subtarefa para 45 min, passando da principal (esperado: 400 "As subtarefas ultrapassam a estimativa da tarefa.")
+PUT {{host}}/api/tarefas/{{revSubA.response.body.id}}
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Separar caixas",
+  "prazo": "{{revSubA.response.body.prazo}}",
+  "estimativaMin": 45,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 97. US05 - Mudar o prazo da subtarefa para depois do prazo da principal (esperado: 400 "O prazo da subtarefa não pode passar do prazo da tarefa principal.")
+PUT {{host}}/api/tarefas/{{revSubA.response.body.id}}
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Separar caixas",
+  "prazo": "{{$datetime iso8601 30 d}}",
+  "estimativaMin": 30,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 98. US05 - Antecipar a principal para antes das subtarefas (esperado: 400 "O prazo da tarefa não pode ficar antes do prazo das subtarefas.")
+PUT {{host}}/api/tarefas/{{revPai.response.body.id}}
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Organizar a mudança",
+  "prazo": "{{$datetime iso8601 5 d}}",
+  "estimativaMin": 60,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 99. US07 - Concluir a primeira subtarefa (esperado: 200, "status": "Concluida")
+PATCH {{host}}/api/tarefas/{{revSubA.response.body.id}}/status
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "status": "Concluida",
+  "tempoRealMin": 30
+}
+
+### 100. US07 - Cancelar a segunda subtarefa (esperado: 200, "status": "Cancelada")
+PATCH {{host}}/api/tarefas/{{revSubB.response.body.id}}/status
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "status": "Cancelada"
+}
+
+### 101. US06 - A principal fica sem subtarefas abertas: a cancelada não conta (esperado: 200, "subtarefasAbertas": 0)
+GET {{host}}/api/tarefas/{{revPai.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 102. US07 - Concluir a principal com uma subtarefa concluída e outra cancelada (esperado: 200, "status": "Concluida")
+PATCH {{host}}/api/tarefas/{{revPai.response.body.id}}/status
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "status": "Concluida",
+  "tempoRealMin": 70
+}
+
+### 103. US08 - Blocos de disponibilidade de segunda a domingo, e não em ordem alfabética (esperado: 200)
+GET {{host}}/api/disponibilidades
 X-Usuario-Id: {{usuario}}
