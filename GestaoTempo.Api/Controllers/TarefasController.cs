@@ -80,7 +80,7 @@ public class TarefasController : ControllerAutenticado
             }
             catch (InvalidOperationException ex)
             {
-                // Ex.: as subtarefas passariam da estimativa da tarefa-pai, ou ela já está concluída.
+                // Ex.: as subtarefas passariam da estimativa da tarefa-pai, ou ela já está concluída ou cancelada.
                 return BadRequest(new ErroResponse(ex.Message));
             }
         }
@@ -149,25 +149,25 @@ public class TarefasController : ControllerAutenticado
             return NotFound(new ErroResponse("Tarefa não encontrada."));
 
         // Junta a tarefa e todos os níveis de subtarefas abaixo dela.
-        var niveis = new List<List<int>> { new() { id } };
-        while (true)
+        // "todas" guarda o que já foi visto, para um vínculo circular antigo não virar laço infinito.
+        var todas = new HashSet<int> { id };
+        var nivelAtual = new List<int> { id };
+        while (nivelAtual.Count > 0)
         {
-            var nivelAtual = niveis[^1];
             var filhas = await _db.Tarefas
                 .Where(t => t.UsuarioId == usuarioId && t.TarefaPaiId != null && nivelAtual.Contains(t.TarefaPaiId.Value))
                 .Select(t => t.Id)
                 .ToListAsync();
-            if (filhas.Count == 0) break;
-            niveis.Add(filhas);
+            nivelAtual = filhas.Where(todas.Add).ToList();
         }
 
-        // O banco não deixa apagar a tarefa-pai antes das filhas, então apaga do último nível para o primeiro.
+        // Primeiro solta o vínculo com a tarefa-pai e depois apaga tudo de uma vez:
+        // assim a ordem não importa e até um vínculo circular antigo pode ser excluído.
         await using var transacao = await _db.Database.BeginTransactionAsync();
-        for (var i = niveis.Count - 1; i >= 0; i--)
-        {
-            var ids = niveis[i];
-            await _db.Tarefas.Where(t => t.UsuarioId == usuarioId && ids.Contains(t.Id)).ExecuteDeleteAsync();
-        }
+        await _db.Tarefas
+            .Where(t => t.UsuarioId == usuarioId && todas.Contains(t.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.TarefaPaiId, (int?)null));
+        await _db.Tarefas.Where(t => t.UsuarioId == usuarioId && todas.Contains(t.Id)).ExecuteDeleteAsync();
         await transacao.CommitAsync();
 
         return NoContent();
@@ -228,6 +228,15 @@ public class TarefasController : ControllerAutenticado
         var filha = await _db.Tarefas.FirstOrDefaultAsync(t => t.Id == idFilha && t.UsuarioId == usuarioId);
         if (pai is null || filha is null)
             return NotFound(new ErroResponse("Tarefa não encontrada."));
+
+        // A classe Tarefa procura ciclos subindo pela TarefaPai. Sem carregar a cadeia inteira acima do pai,
+        // um vínculo como X > Y > Z e depois X dentro de Z passava, e a exclusão ficava presa num laço.
+        // Carregar os ancestrais aqui basta: o EF liga as navegações das tarefas já carregadas.
+        var ancestraisVistos = new HashSet<int> { pai.Id };
+        for (var atual = pai; atual.TarefaPaiId is int idAcima && ancestraisVistos.Add(idAcima);)
+        {
+            atual = await _db.Tarefas.FirstAsync(t => t.Id == idAcima && t.UsuarioId == usuarioId);
+        }
 
         try
         {

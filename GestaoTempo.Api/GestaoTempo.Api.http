@@ -6,7 +6,8 @@
 # Testes 35 a 53 (US06 - subtarefas e US07 - status): rode na ordem, a partir do 35.
 # Testes 54 a 60 (US08 - disponibilidade): rode na ordem; alguns reutilizam o bloco criado no 55.
 # Teste 61 (US09 - sobrecarga semanal): compara a carga aberta da semana com os blocos livres.
-# Testes 62 a 73 (US11 a US14): planejamento, histórico, lembretes e relatório de desempenho.
+# Testes 62 a 76 (US11 a US14): planejamento, histórico, lembretes e relatório de desempenho.
+# Testes 77 a 91 (US06): vínculo de subtarefas em vários níveis, ciclos, exclusão em cadeia e tarefa-pai cancelada.
 @usuario = 1
 
 ### A. US01 - Criar conta (esperado: 201)
@@ -813,4 +814,129 @@ X-Usuario-Id: {{usuario}}
 
 ### 76. US11 - Limpar blocos criados no teste (esperado: 204)
 DELETE {{host}}/api/disponibilidades/{{blocoPlanejamento.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 77. US06 - Criar tarefa X para a cadeia de subtarefas (esperado: 201)
+# @name cadeiaX
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Cadeia X",
+  "prazo": "{{$datetime iso8601 20 d}}",
+  "estimativaMin": 60,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 78. US06 - Criar tarefa Y (esperado: 201)
+# @name cadeiaY
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Cadeia Y",
+  "prazo": "{{$datetime iso8601 20 d}}",
+  "estimativaMin": 60,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 79. US06 - Criar tarefa Z (esperado: 201)
+# @name cadeiaZ
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Cadeia Z",
+  "prazo": "{{$datetime iso8601 20 d}}",
+  "estimativaMin": 60,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 80. US06 - Y dentro de X (esperado: 204)
+POST {{host}}/api/tarefas/{{cadeiaX.response.body.id}}/subtarefas/{{cadeiaY.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 81. US06 - Z dentro de Y, segundo nível (esperado: 204)
+POST {{host}}/api/tarefas/{{cadeiaY.response.body.id}}/subtarefas/{{cadeiaZ.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 82. US06 - X dentro de Z fecharia um ciclo de 3 tarefas (esperado: 400 "Essa relação criaria um ciclo entre tarefas.")
+POST {{host}}/api/tarefas/{{cadeiaZ.response.body.id}}/subtarefas/{{cadeiaX.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 83. US06 - X dentro de Y fecharia um ciclo de 2 tarefas (esperado: 400 "Essa relação criaria um ciclo entre tarefas.")
+POST {{host}}/api/tarefas/{{cadeiaY.response.body.id}}/subtarefas/{{cadeiaX.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 84. US06 - Tarefa dentro dela mesma (esperado: 400 "Uma tarefa não pode ser subtarefa dela mesma.")
+POST {{host}}/api/tarefas/{{cadeiaX.response.body.id}}/subtarefas/{{cadeiaX.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 85. US06 - Tarefa-pai que não existe (esperado: 404 "Tarefa não encontrada.")
+POST {{host}}/api/tarefas/999999/subtarefas/{{cadeiaZ.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 86. US05 - Excluir X apaga Y e Z junto (esperado: 204)
+DELETE {{host}}/api/tarefas/{{cadeiaX.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 87. US05 - Z não existe mais depois da exclusão em cadeia (esperado: 404)
+GET {{host}}/api/tarefas/{{cadeiaZ.response.body.id}}
+X-Usuario-Id: {{usuario}}
+
+### 88. US06 - Criar tarefa que será cancelada (esperado: 201)
+# @name paiCancelada
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Viagem cancelada",
+  "prazo": "{{$datetime iso8601 20 d}}",
+  "estimativaMin": 60,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente"
+}
+
+### 89. US07 - Cancelar a tarefa (esperado: 200, "status": "Cancelada")
+PATCH {{host}}/api/tarefas/{{paiCancelada.response.body.id}}/status
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "status": "Cancelada"
+}
+
+### 90. US06 - Criar subtarefa dentro da tarefa cancelada (esperado: 400 "Não é possível adicionar subtarefas a uma tarefa cancelada.")
+POST {{host}}/api/tarefas
+Content-Type: application/json
+X-Usuario-Id: {{usuario}}
+
+{
+  "titulo": "Reservar hotel",
+  "prazo": "{{$datetime iso8601 20 d}}",
+  "estimativaMin": 10,
+  "categoriaId": 2,
+  "criticidade": "Media",
+  "complexidade": "Media",
+  "prioridade": "Importante_NaoUrgente",
+  "tarefaPaiId": {{paiCancelada.response.body.id}}
+}
+
+### 91. US06 - Vincular tarefa existente dentro da tarefa cancelada (esperado: 400 "Não é possível adicionar subtarefas a uma tarefa cancelada.")
+POST {{host}}/api/tarefas/{{paiCancelada.response.body.id}}/subtarefas/{{us06Pai2.response.body.id}}
 X-Usuario-Id: {{usuario}}
